@@ -2,6 +2,10 @@
 
 預期值直接取自真實教材 docs/專案一逐關教材.md 的原文。
 """
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -121,3 +125,15 @@ def test_我跟丟了的三個選擇(course):
     # docs/UX設計.md 第 6 節：比對這一步、看本關常見錯誤、回到本關起點（第 1 關沒有上一關）
     assert course.lost_options(1) == ["比對這一步", "看本關常見錯誤", "刪除 my-agent 後重做步驟 4"]
     assert course.lost_options(2) == ["比對這一步", "看本關常見錯誤", "下載第 1 關完成版"]
+
+
+def test_電腦不是_UTF_8_也讀得對(course):
+    # 另開一個 Python，關掉 UTF-8 模式（Windows 用中文系統的預設編碼，Linux 用最基本的英文編碼）再讀教材和完成版
+    script = ("import json; from app.content import load_course; c = load_course('.'); "
+              "print(json.dumps([c.titles[1], c.level(1).problem, c.code('電商', 1, 5)]))")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
+    env |= {"LC_ALL": "C", "PYTHONCOERCECLOCALE": "0", "PYTHONIOENCODING": "utf-8"}
+    run = subprocess.run([sys.executable, "-X", "utf8=0", "-c", script], cwd=ROOT, env=env,
+                         capture_output=True, text=True, encoding="utf-8")
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == [course.titles[1], course.level(1).problem, course.code("電商", 1, 5)]

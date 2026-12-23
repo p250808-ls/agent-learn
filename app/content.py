@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 TEXTBOOK = "docs/專案一逐關教材.md"
+# 讀檔一律用 UTF-8。寫成 "UTF-8"（大寫）意思完全一樣、任何測試都分不出來，所以這一行不做變異測試（使用者同意）
+ENCODING = "utf-8"  # pragma: no mutate
 THEMES = {"電商": "shop", "軟體公司": "software"}
 PACK = ("agent-lab/.env.example", "agent-lab/mock_server.py", "agent-lab/requirements.txt")
 
@@ -129,7 +131,7 @@ class Course:
 
     def code(self, theme: str, level: int, step: int) -> str:
         """這一步程式碼框顯示的內容：直接讀該主題該關的完成版檔案。"""
-        return self.code_path(theme, level, step).read_text(encoding="utf-8")
+        return self.code_path(theme, level, step).read_text(encoding=ENCODING)
 
     def lost_options(self, level: int) -> list[str]:
         """「我跟丟了」的三個選擇（第三個是要做的事）。第 1 關沒有上一關，改成重做建立資料夾那一步。"""
@@ -139,7 +141,7 @@ class Course:
 
 def load_course(root: Path, built: tuple[int, ...] = (1, 2)) -> Course:
     root = Path(root)
-    return Course(root, (root / TEXTBOOK).read_text(encoding="utf-8"), built)
+    return Course(root, (root / TEXTBOOK).read_text(encoding=ENCODING), built)
 
 
 def restart_files(root: Path, theme: str, level: int) -> list[tuple[str, Path]]:
