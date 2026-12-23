@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 4 關：加上記憶</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#F6F9FA}
+a{color:#165E83}a:hover{color:#0F2540}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #F2A900;outline-offset:3px}
+</style>
+</head>
+<body>
+<div style="font-family: 'Noto Sans TC', sans-serif; color: #22282D; background: #F6F9FA; line-height: 1.8; font-size: 17px">
+
+<header style="background: #0F2540; color: #FFFFFF">
+<div style="max-width: 1200px; margin: 0 auto; padding: 10px 28px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px">
+<a href="1-首頁.html" style="color: #FFFFFF; text-decoration: none; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 20px; padding: 6px 0">Agent 實戰</a>
+<a href="1-首頁.html" style="color: #D6E6F0; font-size: 16px; padding: 8px 0; margin-right: auto">所有關卡</a>
+<label style="display: flex; align-items: center; gap: 10px; font-size: 16px">主題
+<select style="font: inherit; min-height: 44px; border-radius: 6px; border: 1px solid #8CA6B8; background: #FFFFFF; color: #22282D; padding: 0 12px"><option>電商</option><option>軟體公司</option></select>
+</label>
+</div>
+</header>
+
+<div style="max-width: 1200px; margin: 0 auto; padding: 36px 28px 72px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 32px 56px; align-items: flex-start">
+
+<aside style="flex: 1 1 240px; max-width: 100%; min-width: 0">
+<p style="margin: 0; font-size: 16px; color: #4F5A63">第 4 關，共 8 關</p>
+<h1 style="margin: 0 0 18px; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 32px; line-height: 1.4; color: #0F2540">加上記憶</h1>
+<ol style="list-style: none; margin: 0; padding: 0">
+
+<li style="display: flex; gap: 14px">
+<svg aria-hidden="true" width="12" height="56" style="flex: none"><line x1="6" y1="5" x2="6" y2="54" stroke="#165E83" stroke-width="5" stroke-dasharray="14 10" stroke-linecap="round"></line></svg>
+<button type="button" style="flex: 1; min-height: 48px; margin-bottom: 8px; border: 0; border-radius: 6px; background: transparent; color: #22282D; font: inherit; font-size: 16px; font-weight: 400; line-height: 1.4; text-align: left; padding: 6px 14px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px"><span>1　新增 memory.py</span><span style="font-size: 15px; font-weight: 500; color: #165E83">完成</span></button>
+</li>
+
+<li style="display: flex; gap: 14px">
+<svg aria-hidden="true" width="12" height="56" style="flex: none"><line x1="6" y1="5" x2="6" y2="54" stroke="#E09A00" stroke-width="5" stroke-dasharray="14 10" stroke-linecap="round"></line></svg>
+<button type="button" aria-current="step" style="flex: 1; min-height: 48px; margin-bottom: 8px; border: 0; border-radius: 6px; background: #FCEBC2; color: #22282D; font: inherit; font-size: 16px; font-weight: 700; line-height: 1.4; text-align: left; padding: 6px 14px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px"><span>2　新增 agent.py</span><span style="font-size: 15px; font-weight: 500; color: #165E83"></span></button>
+</li>
+
+<li style="display: flex; gap: 14px">
+<svg aria-hidden="true" width="12" height="56" style="flex: none"><line x1="6" y1="5" x2="6" y2="54" stroke="#A9B7C0" stroke-width="5" stroke-dasharray="0.1 12" stroke-linecap="round"></line></svg>
+<button type="button" style="flex: 1; min-height: 48px; margin-bottom: 8px; border: 0; border-radius: 6px; background: transparent; color: #22282D; font: inherit; font-size: 16px; font-weight: 400; line-height: 1.4; text-align: left; padding: 6px 14px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px"><span>3　更新 main.py</span><span style="font-size: 15px; font-weight: 500; color: #165E83"></span></button>
+</li>
+
+<li style="display: flex; gap: 14px">
+<svg aria-hidden="true" width="12" height="56" style="flex: none"><line x1="6" y1="5" x2="6" y2="54" stroke="#A9B7C0" stroke-width="5" stroke-dasharray="0.1 12" stroke-linecap="round"></line></svg>
+<button type="button" style="flex: 1; min-height: 48px; margin-bottom: 8px; border: 0; border-radius: 6px; background: transparent; color: #22282D; font: inherit; font-size: 16px; font-weight: 400; line-height: 1.4; text-align: left; padding: 6px 14px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px"><span>4　執行兩次</span><span style="font-size: 15px; font-weight: 500; color: #165E83"></span></button>
+</li>
+
+</ol>
+<nav aria-label="本關其他內容" style="margin-top: 14px; padding-top: 16px; border-top: 2px dashed #A9B7C0; display: flex; flex-wrap: wrap; gap: 2px 24px; font-size: 16px">
+<a href="#errors" style="padding: 8px 0">常見錯誤</a>
+<a href="#check" style="padding: 8px 0">完成檢查</a>
+<a href="#check" style="padding: 8px 0">小挑戰</a>
+</nav>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0">
+<p style="margin: 0 0 28px; padding: 18px 22px; background: #E1EDF4; border-radius: 8px"><strong>要解決的問題：</strong>Claude API 不會自己記住你。每次都像換一位新客服接電話，要把通話紀錄一起交給他。</p>
+
+<h2 style="margin: 0 0 14px; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 25px; line-height: 1.45; color: #0F2540">步驟 2：新增 agent.py</h2>
+
+<div style="border-radius: 8px; overflow: hidden; background: #10273B; color: #EAF2F7">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 10px 8px 20px; background: #1B3A54; font-size: 15px">
+<span style="font-family: 'IBM Plex Mono', Consolas, monospace">my-agent/agent.py</span>
+<span style="background: #F2C14E; color: #22282D; border-radius: 4px; padding: 0 10px; font-weight: 700; margin-right: auto">新檔案</span>
+<button type="button" style="font: inherit; font-weight: 500; min-height: 44px; min-width: 92px; border-radius: 6px; border: 1px solid #9DB6C7; background: transparent; color: #FFFFFF; cursor: pointer">複製</button>
+</div>
+<pre tabindex="0" style="margin: 0; padding: 18px 20px; overflow-x: auto; font-family: 'IBM Plex Mono', Consolas, monospace, 'Noto Sans TC'; font-size: 15px; line-height: 1.65">import memory
+from llm import call_model
+from prompts import SYSTEM_PROMPT
+
+
+def reply(question):
+    history = memory.load()
+    history.append({&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: question})
+
+    answer = call_model(history, SYSTEM_PROMPT)
+
+    if answer:  # 成功拿到回答才存檔
+        history.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: answer})
+        memory.save(history)
+    return answer</pre>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 24px 40px; margin-top: 28px">
+<section>
+<h3 style="margin: 0 0 6px; font-size: 18px; line-height: 1.5">這段在做什麼</h3>
+<p style="margin: 0; white-space: pre-line">先讀出舊對話，加上這次的問題，一起送給 Claude。
+收到回答後才存檔，連線失敗時不會留下半段紀錄。</p>
+</section>
+<section>
+<h3 style="margin: 0 0 6px; font-size: 18px; line-height: 1.5">做完應該看到什麼</h3>
+<p style="margin: 0; white-space: pre-line">這一步還不用執行。
+my-agent 裡有 memory.py 和 agent.py 兩個新檔案。</p>
+</section>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px">
+<button type="button" style="font: inherit; font-weight: 700; min-height: 52px; padding: 0 28px; border: 0; border-radius: 6px; background: #0F2540; color: #FFFFFF; cursor: pointer">完成，下一步</button>
+<button type="button" aria-expanded="true" style="font: inherit; font-weight: 500; min-height: 52px; padding: 0 24px; border: 2px solid #165E83; border-radius: 6px; background: #FFFFFF; color: #165E83; cursor: pointer">和上面不一樣，我跟丟了</button>
+</div>
+
+
+<section id="errors" style="margin-top: 22px; padding: 24px 26px 26px; border-radius: 8px; background: #FFFFFF; border: 2px dashed #165E83">
+<h3 style="margin: 0 0 4px; font-family: 'Noto Serif TC', serif; font-size: 21px; line-height: 1.5; color: #0F2540">沒關係，從最省事的開始試</h3>
+<ol style="margin: 12px 0 0; padding-left: 1.5em; display: flex; flex-direction: column; gap: 14px">
+<li><a href="#errors" style="font-weight: 700">比對這一步</a><br>把你的檔案和完成版並排，標出不同的地方。</li>
+<li><a href="#errors" style="font-weight: 700">用你看到的訊息找原因</a><br>例如「重開後忘記」，通常是少了存檔那一行。</li>
+<li><a href="#errors" style="font-weight: 700">從本關起點重來</a><br>下載第 3 關完成版。會蓋掉 my-agent 裡的檔案，請先備份。</li>
+</ol>
+</section>
+
+</main>
+</div>
+</div>
+</body>
+</html>

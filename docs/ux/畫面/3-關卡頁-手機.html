@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>關卡頁手機版</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#F6F9FA}
+a{color:#165E83}a:hover{color:#0F2540}
+button:focus-visible,a:focus-visible{outline:3px solid #F2A900;outline-offset:3px}
+</style>
+</head>
+<body>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'Noto Sans TC', sans-serif; color: #22282D; background: #F6F9FA; line-height: 1.8; font-size: 16px; overflow: hidden">
+<header style="background: #0F2540; color: #FFFFFF; padding: 10px 20px 14px">
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px">
+<a href="1-首頁.html" style="color: #FFFFFF; padding: 8px 0">所有關卡</a>
+<span style="font-size: 15px">電商</span>
+</div>
+<p style="margin: 2px 0 8px; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 20px; line-height: 1.5">第 4 關　加上記憶</p>
+<svg role="img" aria-label="步驟 2，共 4 步" width="350" height="8" style="display: block">
+<g stroke-width="5" stroke-linecap="round"><line x1="3" y1="4" x2="82" y2="4" stroke="#9CC7DF" stroke-dasharray="14 10"></line><line x1="93" y1="4" x2="172" y2="4" stroke="#F2C14E" stroke-dasharray="14 10"></line><line x1="183" y1="4" x2="347" y2="4" stroke="#7C94A6" stroke-dasharray="0.1 12"></line></g>
+</svg>
+</header>
+
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 22px 20px 24px; box-sizing: border-box">
+<h1 style="margin: 0 0 14px; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 24px; line-height: 1.45; color: #0F2540">步驟 2：新增 agent.py</h1>
+<h2 style="margin: 0 0 4px; font-size: 17px">這段在做什麼</h2>
+<p style="margin: 0 0 18px">先讀出舊對話，加上這次的問題，一起送給 Claude。收到回答後才存檔，連線失敗時不會留下半段紀錄。</p>
+
+<button type="button" aria-expanded="false" style="width: 100%; min-height: 56px; font: inherit; font-weight: 700; color: #FFFFFF; background: #1B3A54; border: 0; border-radius: 8px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; cursor: pointer"><span>看程式碼（15 行）</span><span style="font-family: 'IBM Plex Mono', Consolas, monospace; font-weight: 400; font-size: 15px">agent.py</span></button>
+
+
+<h2 style="margin: 22px 0 4px; font-size: 17px">做完應該看到什麼</h2>
+<p style="margin: 0 0 18px">my-agent 裡有 memory.py 和 agent.py 兩個新檔案。這一步還不用執行。</p>
+<p style="margin: 0; padding: 14px 18px; background: #E1EDF4; border-radius: 8px">手機適合先讀懂，動手寫請用電腦。兩邊的進度分開記。</p>
+</main>
+
+<footer style="display: flex; gap: 12px; padding: 12px 20px 20px; background: #FFFFFF; border-top: 1px solid #C9D5DC">
+<button type="button" style="flex: 1; min-height: 52px; font: inherit; font-weight: 500; border-radius: 6px; border: 2px solid #165E83; background: #FFFFFF; color: #165E83">上一步</button>
+<button type="button" style="flex: 2; min-height: 52px; font: inherit; font-weight: 700; border-radius: 6px; border: 0; background: #0F2540; color: #FFFFFF">讀完了，下一步</button>
+</footer>
+</div>
+</body>
+</html>
