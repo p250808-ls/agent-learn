@@ -129,8 +129,10 @@ def test_我跟丟了的三個選擇(course):
 
 def test_電腦不是_UTF_8_也讀得對(course):
     # 另開一個 Python，關掉 UTF-8 模式（Windows 用中文系統的預設編碼，Linux 用最基本的英文編碼）再讀教材和完成版
+    # 指令本身只能用英文字元：非 UTF-8 模式下連指令裡的中文都讀不懂，所以「電商」寫成 \u96fb\u5546
     script = ("import json; from app.content import load_course; c = load_course('.'); "
-              "print(json.dumps([c.titles[1], c.level(1).problem, c.code('電商', 1, 5)]))")
+              "print(json.dumps([c.titles[1], c.level(1).problem, c.code('\\u96fb\\u5546', 1, 5)]))")
+    assert script.isascii()
     env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
     env |= {"LC_ALL": "C", "PYTHONCOERCECLOCALE": "0", "PYTHONIOENCODING": "utf-8"}
     run = subprocess.run([sys.executable, "-X", "utf8=0", "-c", script], cwd=ROOT, env=env,
