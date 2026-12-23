@@ -16,3 +16,7 @@ report.xml
 report.md
 .claude/settings.local.json
 .claude/test-lock/
+
+# 網站建置時從教材和完成版產生（tools/build_site.py），不另外存一份
+site/data/
+site/downloads/

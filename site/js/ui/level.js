@@ -1,0 +1,459 @@
+// 畫面：關卡頁。只負責顯示和接收操作；進度、比對、找步驟都呼叫 rules/。
+
+import { clampStep, getLevel, loadCourse, restartLabel, stepCode } from "../rules/course.js";
+import { diffLines } from "../rules/diff.js";
+import * as P from "../rules/progress.js";
+import { loadState, saveState } from "../store.js";
+import { MAP, T } from "../text.js";
+import { codeBox, commandBox } from "./codebox.js";
+import { append, clear, h, scrollBehavior } from "./dom.js";
+import { blocks, inline } from "./md.js";
+
+const MOBILE = window.matchMedia("(max-width: 599px)");
+
+const app = {
+  course: null,
+  state: null,
+  storage: true,
+  n: 1,
+  step: 1,
+  view: "step",
+  notices: [],
+  focus: null,
+};
+
+function theme() {
+  return P.currentTheme(app.state);
+}
+
+function save(next) {
+  app.state = next;
+  saveState(next);
+}
+
+function notify(text) {
+  const region = document.querySelector('[data-testid="notices"]');
+  region.hidden = false;
+  region.append(h("p", {}, text));
+}
+
+function go({ step = app.step, view = "step", focus = null } = {}) {
+  app.step = step;
+  app.view = view;
+  app.focus = focus;
+  const url = new URL(window.location.href);
+  url.searchParams.set("n", String(app.n));
+  url.searchParams.set("step", String(step));
+  window.history.replaceState(null, "", url);
+  render();
+}
+
+// ── 頁首 ──
+
+function header() {
+  const select = h(
+    "select",
+    { testid: "theme-select", id: "theme-select" },
+    app.course.themes.map((t) => h("option", { value: t, selected: t === theme() }, t)),
+  );
+  select.addEventListener("change", () => {
+    const next = select.value;
+    if (!P.hasProgress(app.state, next)) app.notices.push(T.themesSeparate(next));
+    save({ ...app.state, theme: next });
+    render();
+  });
+  return h(
+    "header",
+    { class: "bar" },
+    h(
+      "div",
+      { class: "bar-inner" },
+      h("a", { href: "./", class: "bar-brand" }, T.site),
+      h("a", { href: "./#map", class: "bar-link" }, T.allLevels),
+      h("label", { class: "bar-theme", for: "theme-select" }, T.theme),
+      select,
+    ),
+  );
+}
+
+// ── 左欄 ──
+
+function sideNav(level) {
+  const items = level.steps.map((s) => {
+    const done = P.isDone(app.state, theme(), app.n, s.number);
+    const current = app.view === "step" && s.number === app.step;
+    return h(
+      "li",
+      { class: `stitch-item${done ? " is-done" : ""}${current ? " is-current" : ""}` },
+      h("span", { class: "stitch", "aria-hidden": "true" }),
+      h(
+        "button",
+        {
+          type: "button",
+          "data-step-item": String(s.number),
+          "data-done": String(done),
+          "aria-current": current ? "step" : null,
+          onclick: () => go({ step: s.number }),
+        },
+        h("span", { class: "step-no" }, `${s.number}`),
+        h("span", { class: "step-name" }, s.name),
+        done ? h("span", { class: "step-done" }, T.stepDone) : null,
+      ),
+    );
+  });
+  const link = (label, view) =>
+    h("button", { type: "button", class: "side-link", onclick: () => go({ view, focus: "view" }) }, label);
+  return h(
+    "aside",
+    { class: "side" },
+    h("p", { class: "side-of" }, T.levelOf(app.n, 8)),
+    h("h1", { class: "side-title", testid: "level-title" }, T.levelTitle(app.n, level.title)),
+    h("nav", { "aria-label": T.steps, testid: "step-nav", class: "step-nav" }, h("ol", {}, items)),
+    h(
+      "nav",
+      { "aria-label": "本關其他內容", class: "side-links" },
+      link(T.checks, "checks"),
+      link(T.errors, "errors"),
+      link(T.challenge, "challenge"),
+    ),
+  );
+}
+
+// ── 步驟 ──
+
+function stepActions(level, step, done) {
+  const last = step.number === level.steps.length;
+  const after = () => (last ? go({ view: "checks", focus: "view" }) : go({ step: step.number + 1, focus: "step" }));
+  if (MOBILE.matches) {
+    const toggle = done
+      ? h("button", { type: "button", class: "btn-secondary", onclick: () => mark(step, false) }, T.undo)
+      : h("button", { type: "button", class: "btn-secondary", onclick: () => mark(step, true, true) }, T.markDone);
+    return h("div", { class: "actions" }, toggle);
+  }
+  const primary = h(
+    "button",
+    {
+      type: "button",
+      class: "btn-primary",
+      onclick: () => {
+        save(P.setDone(app.state, theme(), app.n, step.number, true));
+        after();
+      },
+    },
+    T.doneNext,
+  );
+  if (!done) return h("div", { class: "actions" }, primary);
+  return h(
+    "div",
+    { class: "actions" },
+    h("button", { type: "button", class: "btn-primary", onclick: after }, T.next),
+    h("button", { type: "button", class: "btn-secondary", onclick: () => mark(step, false) }, T.undo),
+  );
+}
+
+function mark(step, done, mobileNotice = false) {
+  let next = P.setDone(app.state, theme(), app.n, step.number, done);
+  if (mobileNotice && !next.mobileNoticeShown) {
+    next = { ...next, mobileNoticeShown: true };
+    app.notices.push(T.mobileNoSync);
+  }
+  save(next);
+  render();
+}
+
+function stepPanel(level) {
+  const step = level.steps[app.step - 1];
+  const done = P.isDone(app.state, theme(), app.n, step.number);
+  const code = stepCode(step, theme());
+  const what = h("section", { class: "explain" }, h("h3", {}, T.what), h("p", {}, inline(step.what)));
+  const see = h("section", { class: "explain" }, h("h3", {}, T.see), h("p", {}, inline(step.see)));
+  let box = null;
+  if (code !== null) {
+    box = codeBox({ code, file: step.file, change: step.change, open: !MOBILE.matches, notify });
+  } else if (step.command) {
+    box = commandBox({ command: step.command, notify });
+  }
+  const mobile = MOBILE.matches;
+  return h(
+    "section",
+    { class: "step-panel", testid: "step-panel", "aria-labelledby": "step-title" },
+    h("h2", { id: "step-title", testid: "step-title", tabindex: "-1" }, T.stepTitle(step.number, step.name)),
+    h("p", { class: "step-intro" }, inline(step.intro)),
+    mobile ? [what, box] : [box, h("div", { class: "explain-grid" }, what, see)],
+    mobile ? see : null,
+    mobile ? h("p", { class: "tip" }, T.mobileTip) : null,
+    stepActions(level, step, done),
+    lostBox(level, step, code),
+  );
+}
+
+// ── 我跟丟了 ──
+
+function lostBox(level, step, code) {
+  const area = h("div", { class: "lost-area" });
+  const option = (label, action) =>
+    h("button", { type: "button", class: "link-button", testid: "lost-option", onclick: action }, label);
+
+  const showCompare = () => {
+    clear(area);
+    if (code === null) {
+      append(area, [h("p", { role: "status" }, T.compareNone)]);
+      return;
+    }
+    const input = h("textarea", { id: "compare-input", testid: "compare-input", rows: "10", spellcheck: "false" });
+    const result = h("div", { testid: "compare-result", class: "compare-result" });
+    const run = () => {
+      clear(result);
+      const diff = diffLines(input.value, code);
+      if (diff.length === 0) {
+        append(result, [h("p", { role: "status" }, T.compareSame)]);
+        return;
+      }
+      append(result, [
+        h("p", { role: "status" }, T.compareDiff(diff.length)),
+        h(
+          "ol",
+          { class: "diff-list" },
+          diff.map((d) =>
+            h(
+              "li",
+              { "data-diff-line": String(d.line) },
+              h("span", { class: "diff-no" }, `第 ${d.line} 行`),
+              h("span", { class: "diff-label" }, T.yours),
+              h("code", {}, d.yours || " "),
+              h("span", { class: "diff-label" }, T.answer),
+              h("code", {}, d.answer || " "),
+            ),
+          ),
+        ),
+      ]);
+    };
+    append(area, [
+      h("p", { role: "status", class: "warn" }, T.compareWarn),
+      h("label", { for: "compare-input" }, T.compareLabel),
+      input,
+      h("button", { type: "button", class: "btn-secondary", onclick: run }, T.compareButton),
+      result,
+    ]);
+    input.focus();
+  };
+
+  const restart = () => {
+    clear(area);
+    if (app.n === 1) {
+      append(area, [
+        h("p", { role: "status" }, T.redoWarn),
+        h("button", { type: "button", class: "btn-secondary", onclick: () => go({ step: 4, focus: "step" }) },
+          T.goStep(4)),
+      ]);
+      return;
+    }
+    append(area, [
+      h("p", { role: "status" }, T.restartWarn),
+      h("a", { href: level.restart[theme()], download: "", class: "btn-secondary" }, T.restartDownload(app.n - 1)),
+    ]);
+  };
+
+  return h(
+    "details",
+    { class: "lost", testid: "lost" },
+    h("summary", {}, T.lost),
+    h("p", {}, T.lostIntro),
+    h(
+      "ol",
+      { class: "lost-options" },
+      h("li", {}, option(T.compare, showCompare)),
+      h("li", {}, option(T.lookErrors, () => go({ view: "errors", focus: "view" }))),
+      h("li", {}, option(restartLabel(level, T.restart), restart)),
+    ),
+    area,
+  );
+}
+
+// ── 完成檢查、常見錯誤、小挑戰 ──
+
+function backButton() {
+  return h("button", { type: "button", class: "btn-secondary", onclick: () => go({ focus: "step" }) }, T.backToStep);
+}
+
+function checksPanel(level) {
+  const total = level.checks.length;
+  const ticked = P.checked(app.state, theme(), app.n);
+  const left = () => P.checksLeft(app.state, theme(), app.n, total);
+  let warned = false;
+  const next = h(
+    "a",
+    { href: `level.html?n=${app.n + 1}`, class: "btn-primary", testid: "next-level", "data-emphasis": String(left() === 0) },
+    T.nextLevel,
+  );
+  next.addEventListener("click", (event) => {
+    if (left() > 0 && !warned) {
+      event.preventDefault();
+      warned = true;
+      notify(T.checksLeft(left(), app.n + 1));
+    }
+  });
+  const items = level.checks.map((text, i) => {
+    const id = `check-${i}`;
+    const box = h("input", { type: "checkbox", id, checked: ticked.includes(i) });
+    box.addEventListener("change", () => {
+      save(P.setChecked(app.state, theme(), app.n, i, box.checked));
+      next.dataset.emphasis = String(left() === 0);
+    });
+    return h("li", {}, box, h("label", { for: id }, inline(text)));
+  });
+  return h(
+    "section",
+    { class: "view-panel", testid: "checks", "aria-labelledby": "view-title" },
+    h("h2", { id: "view-title", tabindex: "-1" }, T.checksTitle),
+    h("ul", { class: "checklist" }, items),
+    h("div", { class: "actions" }, next, backButton()),
+  );
+}
+
+function errorsPanel(level) {
+  return h(
+    "section",
+    { class: "view-panel", testid: "errors", "aria-labelledby": "view-title" },
+    h("h2", { id: "view-title", tabindex: "-1" }, T.errors),
+    h(
+      "div",
+      { class: "table-wrap", tabindex: "0", role: "region", "aria-label": T.errors },
+      h(
+        "table",
+        {},
+        h("thead", {}, h("tr", {}, T.errorsHead.map((t) => h("th", { scope: "col" }, t)))),
+        h(
+          "tbody",
+          {},
+          level.errors.map((e) => h("tr", {}, h("td", {}, inline(e.see)), h("td", {}, inline(e.cause)),
+            h("td", {}, inline(e.fix)))),
+        ),
+      ),
+    ),
+    h("div", { class: "actions" }, backButton()),
+  );
+}
+
+function challengePanel(level) {
+  const list = h("div", { class: "hints" });
+  let shown = 0;
+  const controls = h("div", { class: "actions" });
+  const show = (count) => {
+    shown = Math.max(shown, count);
+    clear(list);
+    level.hints.slice(0, shown).forEach((hint) =>
+      list.append(h("section", { class: "hint", testid: "hint-body" }, h("h3", {}, hint.title), blocks(hint.body))),
+    );
+    clear(controls);
+    if (shown < level.hints.length - 1) {
+      controls.append(h("button", { type: "button", class: "btn-secondary", onclick: () => show(shown + 1) },
+        T.showLayer(level.hints[shown].title)));
+    }
+    if (shown < level.hints.length) {
+      controls.append(h("button", { type: "button", class: "btn-secondary", onclick: () => show(level.hints.length) },
+        T.showAnswer));
+    }
+    controls.append(backButton());
+  };
+  show(0);
+  return h(
+    "section",
+    { class: "view-panel", testid: "challenge", "aria-labelledby": "view-title" },
+    h("h2", { id: "view-title", tabindex: "-1" }, T.challenge),
+    blocks(level.challenge),
+    list,
+    controls,
+  );
+}
+
+// ── 手機下方按鈕 ──
+
+function mobileBar(level) {
+  if (!MOBILE.matches || app.view !== "step") return null;
+  const prev = h("button", { type: "button", class: "btn-secondary", disabled: app.step === 1,
+    onclick: () => go({ step: app.step - 1, focus: "step" }) }, T.prev);
+  const last = app.step === level.steps.length;
+  const next = h("button", { type: "button", class: "btn-primary",
+    onclick: () => (last ? go({ view: "checks", focus: "view" }) : go({ step: app.step + 1, focus: "step" })) },
+  T.readNext);
+  return h("div", { class: "mobile-bar" }, prev, next);
+}
+
+// ── 整頁 ──
+
+function notBuilt(root) {
+  const title = app.course.titles[String(app.n)] || MAP[app.n - 1]?.name || "";
+  append(root, [
+    header(),
+    h(
+      "main",
+      { class: "page", "data-ready": "" },
+      h("h1", { testid: "level-title", class: "side-title" }, `${T.levelLabel(app.n)}：${title}`),
+      h("p", { role: "status" }, T.notBuilt),
+      h("p", {}, h("a", { href: T.textbookUrl }, T.textbook), "　", h("a", { href: "./#map" }, T.allLevels)),
+    ),
+  ]);
+}
+
+function render() {
+  const root = clear(document.getElementById("app"));
+  const level = getLevel(app.course, app.n);
+  if (!level) {
+    notBuilt(root);
+    return;
+  }
+  document.title = `${T.levelTitle(app.n, level.title)}｜${T.site}`;
+  save(P.setLast(app.state, theme(), app.n, app.step));
+  const views = { step: stepPanel, checks: checksPanel, errors: errorsPanel, challenge: challengePanel };
+  const notices = h("div", { role: "status", testid: "notices", class: "notices", hidden: app.notices.length === 0 },
+    app.notices.map((text) => h("p", {}, text)));
+  app.notices = [];
+  append(root, [
+    header(),
+    h(
+      "main",
+      { class: "page level", "data-ready": "" },
+      app.storage ? null : h("p", { role: "status", class: "notice" }, T.noStorage),
+      h(
+        "div",
+        { class: "layout" },
+        sideNav(level),
+        h(
+          "div",
+          { class: "content" },
+          h("p", { class: "step-count", testid: "step-count" }, T.stepCount(app.step, level.steps.length)),
+          app.view === "step" ? h("p", { class: "problem" }, h("strong", {}, T.problem), inline(level.problem)) : null,
+          notices,
+          views[app.view](level),
+        ),
+      ),
+      mobileBar(level),
+    ),
+  ]);
+  const target = app.focus === "step" ? "step-title" : app.focus === "view" ? "view-title" : null;
+  if (target) {
+    const el = document.getElementById(target);
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+  }
+  app.focus = null;
+}
+
+export async function start() {
+  const { state, available } = loadState();
+  app.state = state;
+  app.storage = available;
+  const params = new URLSearchParams(window.location.search);
+  app.n = Number.parseInt(params.get("n") || "1", 10) || 1;
+  try {
+    app.course = await loadCourse();
+  } catch {
+    document.getElementById("app").append(h("main", { "data-ready": "" }, h("p", { role: "alert" }, T.loadFailed)));
+    return;
+  }
+  const level = getLevel(app.course, app.n);
+  if (level) app.step = clampStep(level, params.get("step"));
+  render();
+  MOBILE.addEventListener("change", render);
+}

@@ -38,6 +38,9 @@ jobs:
           fetch-depth: 0            # 要比對這次改了哪些規格
       - uses: astral-sh/setup-uv@v6
 
+      - name: 安裝畫面測試用的瀏覽器（Playwright Chromium）
+        run: uv run --group dev playwright install --with-deps chromium
+
       - name: 靜態檢查（ruff）
         id: lint
         continue-on-error: true

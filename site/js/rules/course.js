@@ -1,0 +1,34 @@
+// 規則：從建置好的教材資料（data/course.json）找出某一關、某一步。
+
+export async function loadCourse(fetchFn = fetch) {
+  const response = await fetchFn("data/course.json");
+  if (!response.ok) throw new Error(`course.json ${response.status}`);
+  return response.json();
+}
+
+export function getLevel(course, n) {
+  return course.levels[String(n)] || null;
+}
+
+/** 網址上的步驟編號超出範圍時，拉回到第一步或最後一步。 */
+export function clampStep(level, step) {
+  const total = level.steps.length;
+  const n = Number.parseInt(step, 10);
+  if (Number.isNaN(n) || n < 1) return 1;
+  return Math.min(n, total);
+}
+
+export function stepCount(course, n) {
+  const level = getLevel(course, n);
+  return level ? level.steps.length : 0;
+}
+
+/** 這一步顯示的程式碼：依主題取完成版的內容。 */
+export function stepCode(step, theme) {
+  return step.code ? step.code[theme] : null;
+}
+
+/** 「我跟丟了」第三個選擇在畫面上的名稱：第 1 關直接寫要做的事，其他關寫「從本關起點重來」。 */
+export function restartLabel(level, restartText) {
+  return level.number === 1 ? level.lost[2] : restartText;
+}

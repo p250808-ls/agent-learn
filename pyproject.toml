@@ -7,9 +7,11 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "axe-playwright-python>=0.1",   # 無障礙檢查（只用它附的 axe-core）
     "pytest>=8",
     "pytest-bdd>=8",        # 讓中文 .feature 規格直接變成測試
     "pytest-cov>=6",        # 覆蓋率
+    "pytest-playwright>=0.7",       # 畫面規格：用真的瀏覽器操作網站
     "ruff>=0.8",            # 靜態檢查
 ]
 mutation = ["mutmut>=3"]    # 變異測試
@@ -41,7 +43,9 @@ known-first-party = ["agent", "config", "llm", "memory", "prompts", "tools"]
 [tool.mutmut]
 source_paths = ["app/"]
 pytest_add_cli_args_test_selection = ["tests/"]
-also_copy = ["specs/"]
+# 規格測試要讀真實的教材、完成版，畫面測試要建置並打開網站，所以這些也要複製過去
+also_copy = ["specs/", "docs/", "shop/", "software/", "site/", "tools/", "mock_server.py", "requirements.txt",
+             ".env.example"]
 
 [tool.uv]
 package = false

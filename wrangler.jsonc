@@ -7,6 +7,8 @@
 {
   "name": "agent-learn",
   "compatibility_date": "2026-12-23",
+  // 部署前先從教材和完成版產生網站資料（site/data、site/downloads），只用 Python 內建模組
+  "build": { "command": "python3 tools/build_site.py" },
   "assets": {
     "directory": "./site",
     "not_found_handling": "404-page"
