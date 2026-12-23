@@ -14,11 +14,15 @@ ENV = {**os.environ, "ANTHROPIC_API_KEY": "offline", "MODEL": "claude-haiku-5-5"
        "ANTHROPIC_BASE_URL": "http://127.0.0.1:8765", "PYTHONUTF8": "1",
        "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1", "PYTHONDONTWRITEBYTECODE": "1"}
 ASK = {
-    "software": {"one": "付款 API 現在正常嗎？", "one_ok": "狀態：異常", "bad": "郵件系統正常嗎？", "bad_ok": "查不到服務：郵件系統",
-                 "two": "T-1002 處理到哪了？另外登入服務正常嗎？", "two_ok": ["get_ticket", "get_service_status", "負責人：小博", "狀態：正常"],
+    "software": {"one": "付款 API 現在正常嗎？", "one_ok": "狀態：異常",
+                 "bad": "郵件系統正常嗎？", "bad_ok": "查不到服務：郵件系統",
+                 "two": "T-1002 處理到哪了？另外登入服務正常嗎？",
+                 "two_ok": ["get_ticket", "get_service_status", "負責人：小博", "狀態：正常"],
                  "write": "請建立工單：會議室投影機故障", "write_ok": "T-1003"},
-    "shop": {"one": "保溫瓶還有貨嗎？", "one_ok": "庫存：12", "bad": "雨傘還有貨嗎？", "bad_ok": "查不到商品：雨傘",
-             "two": "A1002 到哪了？另外帆布袋還有貨嗎？", "two_ok": ["get_order", "check_stock", "狀態：配送中", "庫存：0"],
+    "shop": {"one": "保溫瓶還有貨嗎？", "one_ok": "庫存：12",
+             "bad": "雨傘還有貨嗎？", "bad_ok": "查不到商品：雨傘",
+             "two": "A1002 到哪了？另外帆布袋還有貨嗎？",
+             "two_ok": ["get_order", "check_stock", "狀態：配送中", "庫存：0"],
              "write": "A1001 我要退貨", "write_ok": "R-A1001"},
 }
 BEFORE = "我剛才問了什麼？"
@@ -61,8 +65,10 @@ def main():
         d = ROOT / theme
         check(f"{theme} 第 1 關 設定", run(d / "level1"), "設定讀取成功")
         check(f"{theme} 第 2 關 對話", run(d / "level2", ["你好"]), "你好")
-        check(f"{theme} 第 2 關 金鑰錯誤", run(d / "level2", ["你好"], ANTHROPIC_API_KEY="wrong"), "401", "authentication_error")
-        check(f"{theme} 第 2 關 連不上", run(d / "level2", ["你好"], ANTHROPIC_BASE_URL="http://127.0.0.1:9"), "連不上 Claude")
+        check(f"{theme} 第 2 關 金鑰錯誤", run(d / "level2", ["你好"], ANTHROPIC_API_KEY="wrong"),
+              "401", "authentication_error")
+        check(f"{theme} 第 2 關 連不上", run(d / "level2", ["你好"], ANTHROPIC_BASE_URL="http://127.0.0.1:9"),
+              "連不上 Claude")
         check(f"{theme} 第 3 關 沒有記憶", run(d / "level3", [q["one"], BEFORE, "exit"]), "[Token]", "看不到先前的對話")
         for n in (4, 5):
             run(d / f"level{n}", [q["one"], "exit"])
@@ -72,10 +78,13 @@ def main():
         for name, n in (("level7", 7), ("level8", 8)):
             check(f"{theme} 第 {n} 關 使用工具", run(d / name, [q["one"], "exit"]), "[第 1 步]", q["one_ok"])
             check(f"{theme} 第 {n} 關 查無資料", run(d / name, [q["bad"], "exit"]), q["bad_ok"])
-            check(f"{theme} 第 {n} 關 工具後仍有記憶", run(d / name, [q["one"], BEFORE, "exit"]), f"你剛才問的是：「{q['one']}」")
+            check(f"{theme} 第 {n} 關 工具後仍有記憶", run(d / name, [q["one"], BEFORE, "exit"]),
+                  f"你剛才問的是：「{q['one']}」")
         check(f"{theme} 第 8 關 一次用兩個工具", run(d / "level8", [q["two"], "exit"]), *q["two_ok"])
-        check(f"{theme} 挑戰 同意執行", run(d / "challenge", [q["write"], "y", "exit"]), q["write_ok"], "'success': True")
-        check(f"{theme} 挑戰 拒絕執行", run(d / "challenge", [q["write"], "n", "exit"]), "沒有任何資料被改動", absent=["'success': True"])
+        check(f"{theme} 挑戰 同意執行", run(d / "challenge", [q["write"], "y", "exit"]),
+              q["write_ok"], "'success': True")
+        check(f"{theme} 挑戰 拒絕執行", run(d / "challenge", [q["write"], "n", "exit"]),
+              "沒有任何資料被改動", absent=["'success': True"])
         for f in d.glob("*/history.json"):
             f.unlink()
     print("\n全部通過" if not failed else f"\n有 {failed} 項失敗")
