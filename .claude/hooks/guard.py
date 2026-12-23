@@ -31,7 +31,8 @@ import tempfile
 from pathlib import Path
 
 # ---- 哪些檔案是規格或關卡（路徑一律先轉小寫、反斜線換成 /）----
-SPEC = re.compile(r"(\.feature$|(^|/)ux/.+\.json$)")
+# 本專案另外保護：docs/UX設計.md、docs/網站規格.md、docs/ux/ 底下所有檔案（含 png、html）
+SPEC = re.compile(r"(\.feature$|(^|/)ux/.+\.json$|(^|/)docs/ux設計\.md$|(^|/)docs/網站規格\.md$|(^|/)docs/ux/.+)")
 TEST_CONFIG = r"\.coveragerc|\.?pytest\.ini|setup\.cfg|tox\.ini|conftest\.py"
 GATES = re.compile(
     r"(^|/)(\.github/workflows/|\.claude/|pyproject\.toml$|tools/report\.py$|tools/spec_mutation\.py$|claude\.md$|"
@@ -39,7 +40,7 @@ GATES = re.compile(
 )
 # 指令裡提到這些字，就當成「可能動到規格或關卡」
 MENTION = re.compile(
-    r"\.feature|ux/|\.github|\.claude|pyproject\.toml|report\.py|spec_mutation\.py|guard\.py|settings(\.local)?\.json|claude\.md|"
+    r"\.feature|ux/|docs/ux|ux設計|網站規格|\.github|\.claude|pyproject\.toml|report\.py|spec_mutation\.py|guard\.py|settings(\.local)?\.json|claude\.md|"
     + TEST_CONFIG
 )
 
