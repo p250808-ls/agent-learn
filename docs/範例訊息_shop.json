@@ -1,0 +1,53 @@
+[
+  {
+    "role": "user",
+    "content": "A1002 到哪了？另外帆布袋還有貨嗎？"
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "id": "toolu_016",
+        "input": {
+          "name": "帆布袋"
+        },
+        "name": "check_stock",
+        "type": "tool_use"
+      },
+      {
+        "id": "toolu_017",
+        "input": {
+          "order_id": "A1002"
+        },
+        "name": "get_order",
+        "type": "tool_use"
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "toolu_016",
+        "content": "{\"success\": true, \"data\": {\"name\": \"帆布袋\", \"price\": 320, \"stock\": 0}}",
+        "is_error": false
+      },
+      {
+        "type": "tool_result",
+        "tool_use_id": "toolu_017",
+        "content": "{\"success\": true, \"data\": {\"order_id\": \"A1002\", \"item\": \"藍牙喇叭\", \"status\": \"配送中\", \"eta\": \"明天\"}}",
+        "is_error": false
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "text": "查詢結果如下。名稱：帆布袋，價格：320，庫存：0。訂單：A1002，商品：藍牙喇叭，狀態：配送中，預計送達：明天。",
+        "type": "text"
+      }
+    ]
+  }
+]
