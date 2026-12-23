@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>首頁</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#F6F9FA}
+a{color:#165E83}a:hover{color:#0F2540}
+button:focus-visible,a:focus-visible{outline:3px solid #F2A900;outline-offset:3px}
+</style>
+</head>
+<body>
+<div style="font-family: 'Noto Sans TC', sans-serif; color: #22282D; background: #F6F9FA; line-height: 1.8; font-size: 17px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; max-width: 1160px; margin: 0 auto; padding: 18px 28px; box-sizing: border-box">
+<a href="1-首頁.html" style="font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 22px; color: #0F2540; text-decoration: none; margin-right: auto">Agent 實戰</a>
+<nav aria-label="主選單" style="display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: 16px">
+<a href="2-關卡頁-電腦.html" style="color: #22282D; text-decoration: none; padding: 8px 0">關卡</a>
+<a href="4-訊息模擬器.html" style="color: #22282D; text-decoration: none; padding: 8px 0">訊息模擬器</a>
+<a href="#map" style="color: #22282D; text-decoration: none; padding: 8px 0">總複習</a>
+</nav>
+</header>
+
+<main style="max-width: 1160px; margin: 0 auto; padding: 28px 28px 72px; box-sizing: border-box">
+
+<section style="display: flex; flex-wrap: wrap; gap: 48px; align-items: stretch">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 24px">
+<h1 style="margin: 0; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: clamp(32px, 4.2vw, 48px); line-height: 1.35; color: #0F2540; text-wrap: balance">做出一個會自己查資料的 Agent</h1>
+<p style="margin: 0; max-width: 32em">用 Python 一關一關寫，每一步都能對照應該看到什麼。會一點 Python 就能開始，離線練習不用金鑰，也不花錢。</p>
+
+<fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+<legend style="padding: 0; font-weight: 700; font-size: 16px; margin-bottom: 10px">選一個主題</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+
+<button type="button" aria-pressed="false" style="flex: 1 1 190px; min-height: 84px; text-align: left; font: inherit; line-height: 1.5; cursor: pointer; border-radius: 6px; padding: 14px 16px; color: #22282D; background: #FFFFFF; border: 2px solid #B9C6CE">
+<span style="display: block; font-weight: 700">軟體公司</span>
+<span style="display: block; font-size: 15px; color: #4F5A63">內部支援助手，服務同事</span>
+</button>
+
+<button type="button" aria-pressed="true" style="flex: 1 1 190px; min-height: 84px; text-align: left; font: inherit; line-height: 1.5; cursor: pointer; border-radius: 6px; padding: 14px 16px; color: #22282D; background: #E1EDF4; border: 2px solid #165E83">
+<span style="display: block; font-weight: 700">電商</span>
+<span style="display: block; font-size: 15px; color: #4F5A63">客服助手，服務顧客</span>
+</button>
+
+</div>
+</fieldset>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
+<a href="2-關卡頁-電腦.html" style="display: inline-flex; align-items: center; min-height: 52px; padding: 0 28px; border-radius: 6px; background: #0F2540; color: #FFFFFF; font-weight: 700; text-decoration: none">繼續第 4 關</a>
+<span style="font-size: 15px; color: #4F5A63">上次停在步驟 2：新增 agent.py</span>
+</div>
+</div>
+
+<div style="flex: 1 1 440px; min-width: 0; position: relative; overflow: hidden; border-radius: 10px; background: #123A5A; color: #FFFFFF; padding: 36px 32px; box-sizing: border-box">
+<svg aria-hidden="true" width="100%" height="100%" style="position: absolute; inset: 0">
+<defs><pattern id="shippo" width="64" height="64" patternUnits="userSpaceOnUse"><g fill="none" stroke="#FFFFFF" stroke-opacity="0.13" stroke-width="1.6" stroke-dasharray="6 4.05"><circle cx="0" cy="0" r="32"></circle><circle cx="64" cy="0" r="32"></circle><circle cx="0" cy="64" r="32"></circle><circle cx="64" cy="64" r="32"></circle><circle cx="32" cy="32" r="32"></circle></g></pattern></defs>
+<rect width="100%" height="100%" fill="url(#shippo)"></rect>
+</svg>
+<div style="position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 16px">
+<h2 style="margin: 0 0 4px; font-size: 16px; font-weight: 500; color: #D6E6F0">完成後，它會這樣回答問題</h2>
+
+<div style="background: #FFFFFF; color: #22282D; border-radius: 8px; padding: 15px 18px; display: flex; gap: 14px; align-items: baseline">
+<span style="flex: 0 0 58px; font-size: 15px; font-weight: 700; color: #165E83">使用者</span>
+<span style="min-width: 0; font-size: 16px; line-height: 1.65">保溫瓶還有貨嗎？</span>
+</div>
+
+<div style="background: #FFFFFF; color: #22282D; border-radius: 8px; padding: 15px 18px; display: flex; gap: 14px; align-items: baseline">
+<span style="flex: 0 0 58px; font-size: 15px; font-weight: 700; color: #9A3D1C">Claude</span>
+<span style="min-width: 0; font-size: 16px; line-height: 1.65">我要查庫存，商品是保溫瓶。</span>
+</div>
+
+<div style="background: #FFFFFF; color: #22282D; border-radius: 8px; padding: 15px 18px; display: flex; gap: 14px; align-items: baseline">
+<span style="flex: 0 0 58px; font-size: 15px; font-weight: 700; color: #2F6B4A">Python</span>
+<span style="min-width: 0; font-size: 16px; line-height: 1.65">查到了：庫存 12，價格 680。</span>
+</div>
+
+<div style="background: #FFFFFF; color: #22282D; border-radius: 8px; padding: 15px 18px; display: flex; gap: 14px; align-items: baseline">
+<span style="flex: 0 0 58px; font-size: 15px; font-weight: 700; color: #9A3D1C">Claude</span>
+<span style="min-width: 0; font-size: 16px; line-height: 1.65">有的，保溫瓶還有 12 個，售價 680 元。</span>
+</div>
+
+</div>
+</div>
+</section>
+
+<section id="map" style="margin-top: 72px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 22px">
+<h2 style="margin: 0; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 28px; line-height: 1.4; color: #0F2540">關卡地圖</h2>
+<p style="margin: 0; font-size: 16px; color: #4F5A63">一關一針，順著縫下去。每一關都可以直接打開。</p>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 30px 0">
+
+<li>
+<a href="2-關卡頁-電腦.html" style="display: block; color: #22282D; text-decoration: none; padding-right: 18px">
+<svg aria-hidden="true" width="100%" height="14" style="display: block; margin-bottom: 12px"><line x1="3" y1="7" x2="100%" y2="7" stroke="#165E83" stroke-width="5" stroke-dasharray="18 11" stroke-linecap="round"></line></svg>
+<span style="display: block; font-size: 15px; color: #165E83; font-weight: 700">第 1 關　已完成</span>
+<span style="display: block; font-weight: 700; font-size: 18px; line-height: 1.5">環境與金鑰</span>
+<span style="display: block; font-size: 15px; line-height: 1.65; color: #4F5A63">程式能安全讀到設定</span>
+</a>
+</li>
+
+<li>
+<a href="2-關卡頁-電腦.html" style="display: block; color: #22282D; text-decoration: none; padding-right: 18px">
+<svg aria-hidden="true" width="100%" height="14" style="display: block; margin-bottom: 12px"><line x1="3" y1="7" x2="100%" y2="7" stroke="#165E83" stroke-width="5" stroke-dasharray="18 11" stroke-linecap="round"></line></svg>
+<span style="display: block; font-size: 15px; color: #165E83; font-weight: 700">第 2 關　已完成</span>
+<span style="display: block; font-weight: 700; font-size: 18px; line-height: 1.5">第一次對話</span>
+<span style="display: block; font-size: 15px; line-height: 1.65; color: #4F5A63">問一句，得到一句回答</span>
+</a>
+</li>
+
+<li>
+<a href="2-關卡頁-電腦.html" style="display: block; color: #22282D; text-decoration: none; padding-right: 18px">
+<svg aria-hidden="true" width="100%" height="14" style="display: block; margin-bottom: 12px"><line x1="3" y1="7" x2="100%" y2="7" stroke="#165E83" stroke-width="5" stroke-dasharray="18 11" stroke-linecap="round"></line></svg>
+<span style="display: block; font-size: 15px; color: #165E83; font-weight: 700">第 3 關　已完成</span>
+<span style="display: block; font-weight: 700; font-size: 18px; line-height: 1.5">角色與 Token</span>
+<span style="display: block; font-size: 15px; line-height: 1.65; color: #4F5A63">助手知道自己是誰</span>
+</a>
+</li>
+
+<li>
+<a href="2-關卡頁-電腦.html" style="display: block; color: #22282D; text-decoration: none; padding-right: 18px">
+<svg aria-hidden="true" width="100%" height="14" style="display: block; margin-bottom: 12px"><line x1="3" y1="7" x2="100%" y2="7" stroke="#E09A00" stroke-width="5" stroke-dasharray="18 11" stroke-linecap="round"></line></svg>
+<span style="display: block; font-size: 15px; color: #7A5200; font-weight: 700">第 4 關　進行到這裡</span>
+<span style="display: block; font-weight: 700; font-size: 18px; line-height: 1.5">記憶</span>
+<span style="display: block; font-size: 15px; line-height: 1.65; color: #4F5A63">關掉再開，仍記得你</span>
+</a>
+</li>
+
+<li>
+<a href="2-關卡頁-電腦.html" style="display: block; color: #22282D; text-decoration: none; padding-right: 18px">
+<svg aria-hidden="true" width="100%" height="14" style="display: block; margin-bottom: 12px"><line x1="3" y1="7" x2="100%" y2="7" stroke="#A9B7C0" stroke-width="4" stroke-dasharray="0.1 14" stroke-linecap="round"></line></svg>
+<span style="display: block; font-size: 15px; color: #5A656D; font-weight: 700">第 5 關</span>
+<span style="display: block; font-weight: 700; font-size: 18px; line-height: 1.5">串流輸出</span>
+<span style="display: block; font-size: 15px; line-height: 1.65; color: #4F5A63">文字邊產生邊出現</span>
+</a>
+</li>
+
+<li>
+<a href="2-關卡頁-電腦.html" style="display: block; color: #22282D; text-decoration: none; padding-right: 18px">
+<svg aria-hidden="true" width="100%" height="14" style="display: block; margin-bottom: 12px"><line x1="3" y1="7" x2="100%" y2="7" stroke="#A9B7C0" stroke-width="4" stroke-dasharray="0.1 14" stroke-linecap="round"></line></svg>
+<span style="display: block; font-size: 15px; color: #5A656D; font-weight: 700">第 6 關</span>
+<span style="display: block; font-weight: 700; font-size: 18px; line-height: 1.5">定義工具</span>
+<span style="display: block; font-size: 15px; line-height: 1.65; color: #4F5A63">給它一把倉庫鑰匙</span>
+</a>
+</li>
+
+<li>
+<a href="2-關卡頁-電腦.html" style="display: block; color: #22282D; text-decoration: none; padding-right: 18px">
+<svg aria-hidden="true" width="100%" height="14" style="display: block; margin-bottom: 12px"><line x1="3" y1="7" x2="100%" y2="7" stroke="#A9B7C0" stroke-width="4" stroke-dasharray="0.1 14" stroke-linecap="round"></line></svg>
+<span style="display: block; font-size: 15px; color: #5A656D; font-weight: 700">第 7 關</span>
+<span style="display: block; font-weight: 700; font-size: 18px; line-height: 1.5">Agent 迴圈</span>
+<span style="display: block; font-size: 15px; line-height: 1.65; color: #4F5A63">自己查、自己整理答案</span>
+</a>
+</li>
+
+<li>
+<a href="2-關卡頁-電腦.html" style="display: block; color: #22282D; text-decoration: none; padding-right: 18px">
+<svg aria-hidden="true" width="100%" height="14" style="display: block; margin-bottom: 12px"><line x1="3" y1="7" x2="100%" y2="7" stroke="#A9B7C0" stroke-width="4" stroke-dasharray="0.1 14" stroke-linecap="round"></line></svg>
+<span style="display: block; font-size: 15px; color: #5A656D; font-weight: 700">第 8 關</span>
+<span style="display: block; font-weight: 700; font-size: 18px; line-height: 1.5">自己挑工具</span>
+<span style="display: block; font-size: 15px; line-height: 1.65; color: #4F5A63">一次處理兩個問題</span>
+</a>
+</li>
+
+<li>
+<a href="2-關卡頁-電腦.html" style="display: block; color: #22282D; text-decoration: none; padding-right: 18px">
+<svg aria-hidden="true" width="100%" height="14" style="display: block; margin-bottom: 12px"><line x1="3" y1="7" x2="100%" y2="7" stroke="#A9B7C0" stroke-width="4" stroke-dasharray="0.1 14" stroke-linecap="round"></line></svg>
+<span style="display: block; font-size: 15px; color: #5A656D; font-weight: 700">挑戰關</span>
+<span style="display: block; font-weight: 700; font-size: 18px; line-height: 1.5">挑戰：先問過人</span>
+<span style="display: block; font-size: 15px; line-height: 1.65; color: #4F5A63">改資料前要你同意</span>
+</a>
+</li>
+
+</ol>
+</section>
+
+</main>
+<footer style="background: #E6EEF2; font-size: 15px; color: #45505A">
+<div style="max-width: 1160px; margin: 0 auto; padding: 22px 28px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 4px 28px">
+<span style="margin-right: auto">AI程式設計者 張司憲</span>
+<span>進度只存在這台裝置</span>
+</div>
+</footer>
+</div>
+</body>
+</html>
