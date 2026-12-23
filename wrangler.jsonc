@@ -12,5 +12,8 @@
     "not_found_handling": "404-page"
   },
   // 每個 PR 都產生預覽網址（另需在後台 Settings > Build > Branch control 勾選 Enable Preview Builds）
-  "preview_urls": true
+  "preview_urls": true,
+  // PR 的預覽建置會執行 npx wrangler preview，它規定一定要有 previews 區塊；空的就可以
+  // https://developers.cloudflare.com/workers/previews/configuration/#wrangler-configuration-file
+  "previews": {}
 }
