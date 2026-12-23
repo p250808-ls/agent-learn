@@ -1,0 +1,33 @@
+/* 共用變數：顏色、字型、圓角。數值取自 docs/UX設計.md 第 7 節與 docs/ux/畫面/。 */
+:root {
+  --c-navy: #0F2540;      /* 濃藍：標題、主要按鈕 */
+  --c-blue: #165E83;      /* 藍：連結、使用者 */
+  --c-bengara: #9A3D1C;   /* 弁柄：Claude */
+  --c-green: #2F6B4A;     /* 深綠：Python */
+  --c-yamabuki: #F2C14E;  /* 山吹：目前位置 */
+  --c-ink: #22282D;       /* 墨：內文 */
+  --c-dull: #4F5A63;      /* 鈍色：次要文字 */
+  --c-moon: #F6F9FA;      /* 月白：底色 */
+  --c-white: #FFFFFF;
+  --c-tint: #E1EDF4;      /* 淡藍底：說明框、選取中的主題 */
+  --c-line: #B9C6CE;      /* 框線 */
+  --c-dot: #A9B7C0;       /* 未完成的針腳 */
+  --c-current-bg: #FCEBC2;
+  --c-current-text: #7A5200;
+  --c-current-stitch: #E09A00;
+  --c-code-bg: #10273B;
+  --c-code-head: #1B3A54;
+  --c-code-text: #EAF2F7;
+  --c-code-line: #9DB6C7;
+  --c-footer: #E6EEF2;
+  --c-footer-text: #45505A;
+  --c-diff-bg: #FBE3DA;
+  --c-focus: #F2A900;     /* 焦點外框（外圈）；內圈用濃藍 */
+
+  --f-sans: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  --f-serif: "Noto Serif TC", "PMingLiU", "Songti TC", serif;
+  --f-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+
+  --r-button: 6px;
+  --r-card: 8px;
+}

@@ -1,0 +1,123 @@
+"""app/content.py 的單元測試：規格沒寫到、但網站會顯示的教材內容（由 AI 維護）。
+
+預期值直接取自真實教材 docs/專案一逐關教材.md 的原文。
+"""
+from pathlib import Path
+
+import pytest
+
+from app.content import THEMES, Course, load_course, pack_files, plain, restart_files
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+# 每個測試各自讀一次教材（不共用）：變異測試才會讓每個測試都跑到被改壞的程式
+@pytest.fixture
+def course():
+    return load_course(ROOT)
+
+
+def test_全部關卡標題都讀得到(course):
+    assert course.titles == {1: "準備環境與金鑰", 2: "第一次對話", 3: "角色設定與 Token", 4: "加上記憶",
+                             5: "串流輸出", 6: "定義工具", 7: "Agent 迴圈", 8: "自己挑工具"}
+
+
+def test_只解析做成網頁的關卡(course):
+    assert sorted(course.levels) == [1, 2]
+    assert load_course(ROOT, built=(1,)).levels.keys() == {1}
+
+
+def test_要解決的問題(course):
+    assert course.level(1).problem.startswith("金鑰像提款卡密碼")
+    assert course.level(2).problem == "讓程式問 Claude 一個問題，並拿到回答。"
+
+
+def test_步驟第一行與指令(course):
+    step = course.level(1).step(2)
+    assert step.intro == "建立並啟用虛擬環境，讓這個專案的套件不影響其他專案。"
+    assert step.command == "py -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install -r requirements.txt"
+    assert step.file is None and step.change is None
+    assert step.command_lines()[0] == "py -m venv .venv"
+
+
+def test_沒有程式碼也沒有指令的步驟(course):
+    step = course.level(2).step(4)
+    assert step.command is None and step.file is None
+    assert step.command_lines() == [""]
+
+
+def test_程式碼步驟沒有指令(course):
+    assert course.level(1).step(5).command is None
+
+
+def test_程式在做什麼與預期輸出(course):
+    level = course.level(1)
+    assert level.explain.startswith("- `load_dotenv()` 從")
+    assert level.explain.endswith("比後面才出現難懂的錯誤好查。")
+    assert level.output == "設定讀取成功\n金鑰長度： 7\n連線位置： http://127.0.0.1:8765\n模型名稱： claude-haiku-5-5"
+
+
+def test_完成檢查(course):
+    assert course.level(1).checks == ["看到「設定讀取成功」", "程式沒有印出金鑰本身",
+                                      "能說明為什麼金鑰不能寫在 `.py` 裡"]
+
+
+def test_常見錯誤的三欄(course):
+    errors = course.level(2).errors
+    assert len(errors) == 7
+    assert errors[0] == {"see": "連不上 Claude", "cause": "模擬伺服器沒有開，或視窗被關掉",
+                         "fix": "重新執行 `python mock_server.py`"}
+    assert errors[-1]["fix"] == "使用原本那個，或先關閉它"
+
+
+def test_小挑戰與分層提示(course):
+    level = course.level(2)
+    assert level.challenge == "讓程式多印出「Claude 為什麼停止回答」。"
+    assert [h["title"] for h in level.hints] == ["第一層：方向", "第二層：關鍵字", "第三層：答案"]
+    assert level.hints[1]["body"] == "欄位名稱是 `stop_reason`。"
+    assert course.level(1).hints[0]["title"] == "提示與答案"
+
+
+def test_轉成網站用的資料(course):
+    data = course.level(2).to_dict()
+    assert data["number"] == 2 and data["title"] == "第一次對話"
+    assert data["problem"] == course.level(2).problem
+    assert data["steps"][2] == {"number": 3, "intro": "把 `main.py` 全部換成：", "name": "更新 main.py",
+                                "what": course.level(2).step(3).what, "see": course.level(2).step(3).see,
+                                "file": "my-agent/main.py", "change": "整份換掉", "command": None}
+    assert data["steps"][0]["command"].endswith("python mock_server.py")
+    for key in ("explain", "output", "checks", "errors", "challenge", "hints"):
+        assert data[key] == getattr(course.level(2), key)
+
+
+def test_去掉_markdown_記號():
+    assert plain("從 `.env` 讀出 **金鑰**") == "從 .env 讀出 金鑰"
+
+
+def test_程式碼讀完成版的位置(course):
+    assert course.code("軟體公司", 2, 2) == (ROOT / "software/level2/llm.py").read_text(encoding="utf-8")
+    assert set(THEMES.values()) == {"shop", "software"}
+
+
+def test_下載檔指到真正的檔案():
+    assert restart_files(ROOT, "軟體公司", 2)[0][1] == ROOT / "software/level1/config.py"
+    assert pack_files(ROOT)[1][1] == ROOT / "mock_server.py"
+
+
+def test_關卡內容到分隔線為止_後面的章節不混進來():
+    # 假教材：第 1 關後面接著另一個章節（像第 8 關後面接挑戰關），那個章節也有「小挑戰」
+    one = ("**要解決的問題：** 問題\n\n### 步驟\n\n1. 第一步\n\n<!-- 步驟名稱：第一步 -->\n\n"
+           "**這段在做什麼：** 做事\n\n**做完應該看到什麼：** 看到\n\n### 程式在做什麼\n\n說明\n\n"
+           "### 預期輸出\n\n```text\n輸出\n```\n\n### 做到這裡才算完成\n\n- [ ] 完成\n\n"
+           "### 常見錯誤\n\n| 看到 | 原因 | 怎麼修 |\n|---|---|---|\n| 甲 | 乙 | 丙 |\n\n"
+           "### 小挑戰\n\n本關的挑戰\n\n<details><summary>提示</summary>\n本關提示\n</details>\n")
+    other = "\n---\n\n## 挑戰關\n\n### 小挑戰\n\n別的挑戰\n\n---\n"
+    level = Course(ROOT, "## 第 1 關：假關卡\n\n" + one + other, (1,)).level(1)
+    assert level.challenge == "本關的挑戰"
+    assert level.hints == [{"title": "提示", "body": "本關提示"}]
+
+
+def test_我跟丟了的三個選擇(course):
+    # docs/UX設計.md 第 6 節：比對這一步、看本關常見錯誤、回到本關起點（第 1 關沒有上一關）
+    assert course.lost_options(1) == ["比對這一步", "看本關常見錯誤", "刪除 my-agent 後重做步驟 4"]
+    assert course.lost_options(2) == ["比對這一步", "看本關常見錯誤", "下載第 1 關完成版"]

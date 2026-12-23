@@ -1,0 +1,154 @@
+"""從逐關教材和完成版讀出每一關的內容（規則程式，不碰畫面）。
+
+教材是 docs/專案一逐關教材.md，程式碼是 software/、shop/ 底下的完成版；這裡只負責讀，不另外複製一份。
+"""
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+TEXTBOOK = "docs/專案一逐關教材.md"
+THEMES = {"電商": "shop", "軟體公司": "software"}
+PACK = ("agent-lab/.env.example", "agent-lab/mock_server.py", "agent-lab/requirements.txt")
+
+LEVEL_HEADING = re.compile(r"^## 第 (\d+) 關：(.+)$", re.M)
+SECTION = re.compile(r"^### (.+)$", re.M)
+ITEM = re.compile(r"^(\d+)\. (.+)$", re.M)
+FENCE = re.compile(r"^ *```(\w+)\n(.*?)^ *```$", re.M | re.S)
+NAME = re.compile(r"<!-- 步驟名稱：(.+?) -->")
+WHAT = re.compile(r"\*\*這段在做什麼：\*\*\s*(.+)")
+SEE = re.compile(r"\*\*做完應該看到什麼：\*\*\s*(.+)")
+FILE = re.compile(r"`([\w.]+\.py)`")
+DETAILS = re.compile(r"<details><summary>(.+?)</summary>\n(.*?)</details>", re.S)
+MARKS = re.compile(r"`|\*\*")
+
+
+def plain(text: str) -> str:
+    """去掉 Markdown 記號（`程式碼`、**粗體**），只留下讀者看到的字。"""
+    return MARKS.sub("", text)
+
+
+def _dedent(block: str) -> str:
+    lines = block.removesuffix("\n").split("\n")   # 只去掉結尾那一個換行
+    indent = min(len(line) - len(line.lstrip(" ")) for line in lines if line.strip())
+    return "\n".join(line[indent:] for line in lines)
+
+
+@dataclass
+class Step:
+    number: int
+    intro: str
+    name: str
+    what: str
+    see: str
+    file: str | None = None
+    change: str | None = None
+    command: str | None = None
+
+    def plain(self, part: str) -> str:
+        return plain(getattr(self, part))
+
+    def command_lines(self) -> list[str]:
+        return (self.command or "").split("\n")
+
+    def to_dict(self) -> dict:
+        return {"number": self.number, "intro": self.intro, "name": self.name, "what": self.what, "see": self.see,
+                "file": self.file, "change": self.change, "command": self.command}
+
+
+def _step(number: int, body: str) -> Step:
+    intro = body.partition("\n")[0]
+    fence = FENCE.search(body)
+    step = Step(number, intro, NAME.search(body).group(1), WHAT.search(body).group(1), SEE.search(body).group(1))
+    if fence and fence.group(1) == "python":
+        step.file = "my-agent/" + FILE.findall(intro)[-1]
+        step.change = "整份換掉" if "全部換成" in intro else "新檔案"
+    elif fence:
+        step.command = _dedent(fence.group(2))
+    return step
+
+
+@dataclass
+class Level:
+    number: int
+    title: str
+    problem: str = ""
+    steps: list[Step] = field(default_factory=list)
+    explain: str = ""
+    output: str = ""
+    checks: list[str] = field(default_factory=list)
+    errors: list[dict] = field(default_factory=list)
+    challenge: str = ""
+    hints: list[dict] = field(default_factory=list)
+
+    def step(self, number: int) -> Step:
+        return self.steps[number - 1]
+
+    def to_dict(self) -> dict:
+        return {"number": self.number, "title": self.title, "problem": self.problem,
+                "steps": [s.to_dict() for s in self.steps], "explain": self.explain, "output": self.output,
+                "checks": self.checks, "errors": self.errors, "challenge": self.challenge, "hints": self.hints}
+
+
+def _sections(text: str) -> dict[str, str]:
+    parts = SECTION.split(text)
+    return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
+
+
+def _level(number: int, title: str, text: str) -> Level:
+    level = Level(number, title, problem=text.partition("### ")[0].strip().removeprefix("**要解決的問題：** "))
+    sec = _sections(text.partition("\n---")[0])   # 這一關到第一條分隔線為止，後面的章節不算
+    items = ITEM.split(sec["步驟"])
+    level.steps = [_step(int(items[i]), items[i + 1] + items[i + 2]) for i in range(1, len(items), 3)]
+    level.explain = sec["程式在做什麼"]
+    level.output = FENCE.search(sec["預期輸出"]).group(2).removesuffix("\n")
+    level.checks = re.findall(r"^- \[ \] (.+)$", sec["做到這裡才算完成"], re.M)
+    rows = [line.removeprefix("| ").removesuffix(" |").split(" | ") for line in sec["常見錯誤"].split("\n")[2:]]
+    level.errors = [{"see": r[0], "cause": r[1], "fix": r[2]} for r in rows]
+    level.challenge = sec["小挑戰"].partition("<details>")[0].strip()
+    level.hints = [{"title": t, "body": b.strip()} for t, b in DETAILS.findall(sec["小挑戰"])]
+    return level
+
+
+class Course:
+    """整份教材：關卡標題（全部）＋已做成網頁的關卡內容。"""
+
+    def __init__(self, root: Path, text: str, built: tuple[int, ...]):
+        self.root = Path(root)
+        parts = LEVEL_HEADING.split(text)
+        self.titles = {int(parts[i]): parts[i + 1] for i in range(1, len(parts), 3)}
+        bodies = {int(parts[i]): parts[i + 2] for i in range(1, len(parts), 3)}
+        self.levels = {n: _level(n, self.titles[n], bodies[n]) for n in built}
+
+    def level(self, number: int) -> Level:
+        return self.levels[number]
+
+    def code_path(self, theme: str, level: int, step: int) -> Path:
+        """這一步程式碼框讀的是哪個完成版檔案：主題資料夾/level關卡/檔名。"""
+        name = self.level(level).step(step).file.removeprefix("my-agent/")
+        return self.root / THEMES[theme] / f"level{level}" / name
+
+    def code(self, theme: str, level: int, step: int) -> str:
+        """這一步程式碼框顯示的內容：直接讀該主題該關的完成版檔案。"""
+        return self.code_path(theme, level, step).read_text(encoding="utf-8")
+
+    def lost_options(self, level: int) -> list[str]:
+        """「我跟丟了」的三個選擇（第三個是要做的事）。第 1 關沒有上一關，改成重做建立資料夾那一步。"""
+        third = "刪除 my-agent 後重做步驟 4" if level == 1 else f"下載第 {level - 1} 關完成版"
+        return ["比對這一步", "看本關常見錯誤", third]
+
+
+def load_course(root: Path, built: tuple[int, ...] = (1, 2)) -> Course:
+    root = Path(root)
+    return Course(root, (root / TEXTBOOK).read_text(encoding="utf-8"), built)
+
+
+def restart_files(root: Path, theme: str, level: int) -> list[tuple[str, Path]]:
+    """「從本關起點重來」要下載的檔案：該主題上一關的完成版（只有 .py）。"""
+    folder = Path(root) / THEMES[theme] / f"level{level - 1}"
+    # 逐一比對副檔名（區分大小寫），Windows 和 Linux 結果一樣
+    return [(p.name, p) for p in sorted(folder.iterdir()) if p.suffix == ".py"]
+
+
+def pack_files(root: Path) -> list[tuple[str, Path]]:
+    """練習包：只有離線練習要用的檔案，不含完成版。"""
+    return [(name, Path(root) / name.removeprefix("agent-lab/")) for name in PACK]
