@@ -1,0 +1,16 @@
+// Cloudflare Workers 設定：只放靜態檔案，沒有伺服器程式。
+// name 必須和 Cloudflare 後台的 Worker 名稱一樣，否則部署會失敗。
+// 官方說明（查證於 2026-12-23）：
+//   https://developers.cloudflare.com/workers/static-assets/
+//   https://developers.cloudflare.com/workers/wrangler/configuration/
+//   https://developers.cloudflare.com/workers/ci-cd/builds/
+{
+  "name": "agent-learn",
+  "compatibility_date": "2026-12-23",
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  },
+  // 每個 PR 都產生預覽網址（另需在後台 Settings > Build > Branch control 勾選 Enable Preview Builds）
+  "preview_urls": true
+}
