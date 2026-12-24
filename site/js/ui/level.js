@@ -308,8 +308,14 @@ function checksPanel(level) {
     { class: "view-panel", testid: "checks", "aria-labelledby": "view-title" },
     h("h2", { id: "view-title", tabindex: "-1" }, T.checksTitle),
     h("ul", { class: "checklist" }, items),
+    note(level.checks_note, "checks-note"),
     h("div", { class: "actions" }, next, backButton()),
   );
+}
+
+// 清單、表格下方的說明；教材沒寫就不顯示
+function note(text, testid) {
+  return text ? h("div", { class: "panel-note", testid }, blocks(text)) : null;
 }
 
 function errorsPanel(level) {
@@ -332,6 +338,7 @@ function errorsPanel(level) {
         ),
       ),
     ),
+    note(level.errors_note, "errors-note"),
     h("div", { class: "actions" }, backButton()),
   );
 }
