@@ -23,7 +23,7 @@ def test_全部關卡標題都讀得到(course):
 
 
 def test_只解析做成網頁的關卡(course):
-    assert sorted(course.levels) == [1, 2, 3, 4, 5]   # 使用者定案：第 5 關也做成網頁
+    assert sorted(course.levels) == [1, 2, 3, 4, 5, 6]   # 使用者定案：第 6 關也做成網頁
     assert load_course(ROOT, built=(1,)).levels.keys() == {1}
 
 
@@ -132,7 +132,8 @@ def test_只改這幾行_保留程式碼原本的縮排(course):
     # 換上去的程式碼少了縮排，Python 會執行失敗
     step = course.level(5).step(2)
     assert step.old == '        print("助手：", reply(question))'
-    assert step.new == '        print("助手：", end="")\n        reply(question)  # call_model 會邊收邊印'
+    new = '        print("助手：", end="")\n        reply(question)  # call_model 會邊收邊印'
+    assert step.new == {"電商": new, "軟體公司": new}   # 教材只寫一份時，兩個主題共用
     # 給網站的資料：原本的欄位都在，再多這兩欄
     assert step.to_dict() == {"number": 2, "intro": step.intro, "name": "改 main.py 的一行", "what": step.what,
                               "see": step.see, "file": "my-agent/main.py", "change": "只改這幾行", "command": None,

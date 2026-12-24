@@ -15,7 +15,8 @@ scenarios("../specs/畫面.feature")
 
 SCREENS = {"電腦": (1280, 800), "窄螢幕": (700, 900), "手機": (375, 812)}
 PAGES = {"首頁": "/", "第 1 關": "/level.html?n=1", "第 2 關": "/level.html?n=2", "第 3 關": "/level.html?n=3",
-         "第 4 關": "/level.html?n=4", "第 5 關": "/level.html?n=5"}
+         "第 4 關": "/level.html?n=4", "第 5 關": "/level.html?n=5",
+         "第 6 關": "/level.html?n=6"}
 # axe 的嚴重程度：嚴重 = critical、重大 = serious
 IMPACTS = {"嚴重": "critical", "重大": "serious"}
 
@@ -510,6 +511,12 @@ def _code_under(ui, label, code):
 @then(parsers.re(r"「(?P<label>[^」]+)」下面第一行是「(?P<code>.+)」$"))
 def _first_under(ui, label, code):
     assert _under(ui, label).split("\n")[0].strip() == code
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」下面第二行是「(?P<code>.+)」$"))
+def _second_under(ui, label, code):
+    lines = _under(ui, label).split("\n")
+    assert [line.strip() for line in lines[1:2]] == [code]
 
 
 @then(parsers.re(r"按「(?P<button>[^」]+)」時只複製「(?P<label>[^」]+)」的內容$"))

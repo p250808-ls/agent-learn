@@ -10,7 +10,7 @@ TEXTBOOK = "docs/專案一逐關教材.md"
 # 讀檔一律用 UTF-8。寫成 "UTF-8"（大寫）意思完全一樣、任何測試都分不出來，所以這一行不做變異測試（使用者同意）
 ENCODING = "utf-8"  # pragma: no mutate
 THEMES = {"電商": "shop", "軟體公司": "software"}
-BUILT = (1, 2, 3, 4, 5)  # 已經做成網頁的關卡
+BUILT = (1, 2, 3, 4, 5, 6)  # 已經做成網頁的關卡
 PACK = ("agent-lab/.env.example", "agent-lab/mock_server.py", "agent-lab/requirements.txt")
 
 LEVEL_HEADING = re.compile(r"^## 第 (\d+) 關：(.+)$", re.M)
@@ -21,6 +21,7 @@ NAME = re.compile(r"<!-- 步驟名稱：(.+?) -->")
 WHAT = re.compile(r"\*\*這段在做什麼：\*\*\s*(.+)")
 SEE = re.compile(r"\*\*做完應該看到什麼：\*\*\s*(.+)")
 FILE = re.compile(r"`([\w.]+\.py)`")
+LABEL = re.compile(r"^ *\*\*(\S+)\*\*\n\n\Z", re.M)   # 程式碼框的上一段是主題名稱
 DETAILS = re.compile(r"<details><summary>(.+?)</summary>\n(.*?)</details>", re.S)
 # 預期輸出的框；分主題寫時，框的上一段是「**電商**」或「**軟體公司**」
 OUTPUT = re.compile(r"(?:^\*\*(\S+)\*\*\n\n)?^```text\n(.*?)\n```$", re.M | re.S)
@@ -49,7 +50,7 @@ class Step:
     change: str | None = None
     command: str | None = None
     old: str | None = None
-    new: str | None = None
+    new: dict[str, str] | None = None   # 主題 → 換上去的內容
 
     def plain(self, part: str) -> str:
         return plain(getattr(self, part))
@@ -71,6 +72,12 @@ def _code(fence: re.Match) -> str:
     return "\n".join(line[indent:] for line in fence.group(2).removesuffix("\n").split("\n"))
 
 
+def _label(before: str) -> str | None:
+    """程式碼框上一段的主題名稱；沒寫就是兩個主題共用。"""
+    found = LABEL.search(before)
+    return found and found.group(1)
+
+
 def _step(number: int, body: str) -> Step:
     intro = body.partition("\n")[0]
     fence = FENCE.search(body)
@@ -80,7 +87,10 @@ def _step(number: int, body: str) -> Step:
         step.change = "整份換掉" if "全部換成" in intro else "新檔案"
         if "找到這一行" in intro:
             step.change = "只改這幾行"
-            step.old, step.new = (_code(m) for m in FENCE.finditer(body))
+            old, *new = FENCE.finditer(body)
+            step.old = _code(old)
+            codes = {_label(body[:m.start()]): _code(m) for m in new}
+            step.new = {theme: codes.get(theme) or codes[None] for theme in THEMES}
     elif fence:
         step.command = _dedent(fence.group(2))
     return step

@@ -171,7 +171,7 @@ function stepPanel(level) {
   let box = null;
   if (code !== null) {
     box = step.new
-      ? editBox({ step, open: !MOBILE.matches, notify })
+      ? editBox({ step, code: step.new[theme()], open: !MOBILE.matches, notify })
       : codeBox({ code, file: step.file, change: step.change, open: !MOBILE.matches, notify });
   } else if (step.command) {
     box = commandBox({ command: step.command, notify });
