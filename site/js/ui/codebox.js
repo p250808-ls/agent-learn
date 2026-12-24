@@ -53,12 +53,12 @@ export function codeBox({ code, file, change, open, notify }) {
 }
 
 /** 「只改這幾行」：上面是要找的那一行，下面是換上去的內容；複製按鈕只複製要換上去的。 */
-export function editBox({ step, open, notify }) {
-  const pre = h("pre", { class: "code-pre", tabindex: "0", testid: "code-text" }, step.new);
+export function editBox({ step, code, open, notify }) {
+  const pre = h("pre", { class: "code-pre", tabindex: "0", testid: "code-text" }, code);
   return h(
     "details",
     { class: "codebox", testid: "code", open },
-    h("summary", { class: "code-toggle", testid: "code-toggle" }, T.showCode(lineCount(step.new))),
+    h("summary", { class: "code-toggle", testid: "code-toggle" }, T.showCode(lineCount(code))),
     h(
       "div",
       { class: "code-head", testid: "code-head" },
