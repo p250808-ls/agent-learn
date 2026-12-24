@@ -51,12 +51,15 @@
 4. 測試不可以連真的外部服務（資料庫、LINE、網路、電腦時鐘）：用假的物件，日期由規格的「假設 今天是……」決定。
 5. 每次改完跑全部檢查，並把中文報表貼給使用者。只說「測試通過了」不夠。
 6. 推上 GitHub、開 PR；PR 說明用白話寫「這次新增或改變了哪些行為、對應哪些場景」。
+7. 開 PR 前執行 `/security-review`（Claude 資安審查），把結果用白話寫進 PR 說明；有問題先修好，修不了就告訴使用者。
+   CI 的「資安檢查」（套件漏洞、金鑰掃描）和 ruff 資安規則（S）也要全綠；不可以為了過關加 `# noqa`，真的是誤報要寫出原因。
 
 ## 指令
 
 ```bash
 uv run --no-project --with-requirements requirements.txt python verify.py   # 練習程式全部完成版（34 項）
-uv run --group dev ruff check .
+uv run --group dev ruff check .                                                 # 含資安規則（S）
+uv export --all-groups --no-hashes --no-emit-project -o all-requirements.txt && uvx pip-audit -r all-requirements.txt -r requirements.txt   # 套件漏洞
 uv run --group dev pytest --cov --cov-report=term --cov-report=json:coverage.json \
     --cucumberjson=report.json --junitxml=report.xml
 uv run --group dev --group mutation mutmut run && uv run --group mutation mutmut export-cicd-stats

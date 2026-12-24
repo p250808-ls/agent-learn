@@ -1,0 +1,9 @@
+# Cloudflare 照這個檔案替每一頁加上安全設定（測試用的伺服器也照這個檔案送）
+# - 只准執行、讀取這個網站自己的程式、樣式和圖片；不准被別的網站放進框架
+# - 不准瀏覽器亂猜檔案類型；連到別的網站時只告訴對方網域；關掉相機、麥克風、定位
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
