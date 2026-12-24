@@ -5,7 +5,7 @@
 from pathlib import Path
 
 import pytest
-from edit_check import assert_same_after_edits
+from edit_check import assert_found_once, assert_same_after_edits
 
 from app.content import THEMES, Course, _below, _edits, _output, _step, load_course, pack_files, plain, restart_files
 
@@ -244,6 +244,19 @@ def test_改完比對_第一行是程式碼時不可以不同():
 def test_改完比對_要找的內容不是剛好一處會變紅(before):
     with pytest.raises(AssertionError, match="應該剛好 1 次"):
         assert_same_after_edits(before, AFTER, _step(3, TWO_PLACES).edits, "電商")
+
+
+def test_要找的內容_兩種數法都剛好一次才通過():
+    assert assert_found_once("a\nold()\nb\n", "old()") == 1   # 從第 0 行算起
+
+
+@pytest.mark.parametrize(("text", "kind"), [
+    ("old()\nx = old()\n", "文字片段"),    # 剛好也是另一行的結尾：完整的行只有 1 次，文字片段有 2 次
+    ("x = old()\n", "完整的行"),           # 只是某一行的後半段：文字片段有 1 次，完整的行是 0 次
+])
+def test_要找的內容_只有一種數法剛好一次會變紅(text, kind):
+    with pytest.raises(AssertionError, match=f"{kind}.*應該剛好 1 次"):
+        assert_found_once(text, "old()")
 
 
 def test_改完比對_沒有任何一處要改會變紅():

@@ -5,10 +5,15 @@
 
 
 def assert_found_once(text: str, old: str) -> int:
-    """要找的內容在檔案裡剛好出現一次（整行比對），回傳從第幾行開始；找不到或有好幾處，讀者都會改錯。"""
+    """要找的內容在檔案裡剛好出現一次，回傳從第幾行開始；找不到或有好幾處，讀者都會改錯。
+
+    兩種數法都要剛好 1 次：比對文字片段（剛好是另一行的結尾也算），和比對完整的行。
+    """
+    pieces = text.count(old + "\n")
+    assert pieces == 1, f"要找的內容（文字片段）出現 {pieces} 次，應該剛好 1 次：\n{old}"
     lines, wanted = text.split("\n"), old.split("\n")
     places = [i for i in range(len(lines)) if lines[i:i + len(wanted)] == wanted]
-    assert len(places) == 1, f"要找的內容出現 {len(places)} 次，應該剛好 1 次：\n{old}"
+    assert len(places) == 1, f"要找的內容（完整的行）出現 {len(places)} 次，應該剛好 1 次：\n{old}"
     return places[0]
 
 
