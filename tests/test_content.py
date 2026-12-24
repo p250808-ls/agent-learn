@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.content import THEMES, Course, load_course, pack_files, plain, restart_files
+from app.content import THEMES, Course, _output, load_course, pack_files, plain, restart_files
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,7 +54,29 @@ def test_程式在做什麼與預期輸出(course):
     level = course.level(1)
     assert level.explain.startswith("- `load_dotenv()` 從")
     assert level.explain.endswith("比後面才出現難懂的錯誤好查。")
-    assert level.output == "設定讀取成功\n金鑰長度： 7\n連線位置： http://127.0.0.1:8765\n模型名稱： claude-haiku-5-5"
+    # 教材只寫一份輸出時，兩個主題看到的一樣
+    same = "設定讀取成功\n金鑰長度： 7\n連線位置： http://127.0.0.1:8765\n模型名稱： claude-haiku-5-5"
+    assert level.output == {"電商": same, "軟體公司": same}
+    assert (level.output_before, level.output_after) == ("", "")
+
+
+def test_預期輸出依主題分開_框外的說明也留著(course):
+    level = course.level(3)
+    shop, software = level.output["電商"], level.output["軟體公司"]
+    assert shop.startswith("電商客服助手已啟動") and "保溫瓶" in shop and "付款 API" not in shop
+    assert software.startswith("內部支援助手已啟動") and "付款 API" in software and "保溫瓶" not in software
+    assert shop.endswith("\n你：exit") and software.endswith("\n你：exit")
+    assert level.output_before == ""
+    assert level.output_after == ("助手不記得上一題。原因是每次迴圈都重新建立 `messages`，裡面只有這一次的問題。")
+
+
+def test_預期輸出前後的說明_不含主題名稱():
+    # 第 4 關的寫法：框前面有一句「第二次執行時：」；主題名稱只是分類標籤，不放進說明
+    before, output, after = _output("第二次執行時：\n\n**電商**\n\n```text\n甲\n\n乙\n```\n\n"
+                                    "**軟體公司**\n\n```text\n丙\n```\n\n最後說明")
+    assert before == "第二次執行時："
+    assert output == {"電商": "甲\n\n乙", "軟體公司": "丙"}
+    assert after == "最後說明"
 
 
 def test_完成檢查(course):
@@ -86,7 +108,7 @@ def test_轉成網站用的資料(course):
                                 "what": course.level(2).step(3).what, "see": course.level(2).step(3).see,
                                 "file": "my-agent/main.py", "change": "整份換掉", "command": None}
     assert data["steps"][0]["command"].endswith("python mock_server.py")
-    for key in ("explain", "output", "checks", "errors", "challenge", "hints"):
+    for key in ("explain", "output", "output_before", "output_after", "checks", "errors", "challenge", "hints"):
         assert data[key] == getattr(course.level(2), key)
 
 
