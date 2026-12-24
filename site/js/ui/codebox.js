@@ -52,8 +52,8 @@ export function codeBox({ code, file, change, open, notify }) {
   );
 }
 
-/** 「只改這幾行」：上面是要找的那一行，下面是換上去的內容；複製按鈕只複製要換上去的。 */
-export function editBox({ step, code, open, notify }) {
+/** 「只改這幾行」，一處一個框：上面是要找的內容，下面是換上去的內容；複製按鈕只複製要換上去的。 */
+export function editBox({ step, old, code, place, total, open, notify }) {
   const pre = h("pre", { class: "code-pre", tabindex: "0", testid: "code-text" }, code);
   return h(
     "details",
@@ -66,8 +66,8 @@ export function editBox({ step, code, open, notify }) {
       h("span", { class: "code-change" }, step.change),
       copyButton(pre, notify),
     ),
-    h("p", { class: "code-label" }, T.findLine),
-    h("pre", { class: "code-pre code-old", tabindex: "0", testid: "code-old" }, step.old),
+    h("p", { class: "code-label" }, T.findLines(lineCount(old), place, total)),
+    h("pre", { class: "code-pre code-old", tabindex: "0", testid: "code-old" }, old),
     h("p", { class: "code-label" }, T.replaceWith),
     pre,
   );

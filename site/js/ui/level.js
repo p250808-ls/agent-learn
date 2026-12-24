@@ -1,6 +1,8 @@
 // 畫面：關卡頁。只負責顯示和接收操作；進度、比對、找步驟都呼叫 rules/。
 
-import { clampStep, getLevel, loadCourse, restartLabel, stepCode } from "../rules/course.js";
+import {
+  clampStep, getLevel, levelOutput, loadCourse, restartFile, restartLabel, stepCode, stepEdits,
+} from "../rules/course.js";
 import { diffLines } from "../rules/diff.js";
 import * as P from "../rules/progress.js";
 import { loadState, saveState } from "../store.js";
@@ -170,8 +172,10 @@ function stepPanel(level) {
   const see = h("section", { class: "explain" }, h("h3", {}, T.see), h("p", {}, inline(step.see)));
   let box = null;
   if (code !== null) {
-    box = step.new
-      ? editBox({ step, code: step.new[theme()], open: !MOBILE.matches, notify })
+    const edits = stepEdits(step, theme());
+    box = edits.length
+      ? edits.map((edit, i) =>
+        editBox({ step, ...edit, place: i + 1, total: edits.length, open: !MOBILE.matches, notify }))
       : codeBox({ code, file: step.file, change: step.change, open: !MOBILE.matches, notify });
   } else if (step.command) {
     box = commandBox({ command: step.command, notify });
@@ -253,7 +257,7 @@ function lostBox(level, step, code) {
     }
     append(area, [
       h("p", { role: "status" }, T.restartWarn),
-      h("a", { href: level.restart[theme()], download: "", class: "btn-secondary" }, T.restartDownload(app.n - 1)),
+      h("a", { href: restartFile(level, theme()), download: "", class: "btn-secondary" }, T.restartDownload(app.n - 1)),
     ]);
   };
 
@@ -387,7 +391,7 @@ function explainPanel(level) {
     h("div", { testid: "explain-body" }, blocks(level.explain)),
     h("h3", {}, T.output),
     h("div", { testid: "output-before" }, blocks(level.output_before)),
-    h("pre", { class: "md-pre", tabindex: "0", testid: "output" }, h("code", {}, level.output[theme()])),
+    h("pre", { class: "md-pre", tabindex: "0", testid: "output" }, h("code", {}, levelOutput(level, theme()))),
     h("div", { class: "output-note", testid: "output-after" }, blocks(level.output_after)),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn-primary",
       onclick: () => go({ view: "checks", focus: "view" }) }, T.checks), backButton()),

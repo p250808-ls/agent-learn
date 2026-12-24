@@ -257,3 +257,6 @@ th { background: var(--c-tint); }
 .code-label { margin: 0; padding: 14px 20px 0; font-weight: 700; color: var(--c-white); }
 .code-label + .code-pre { padding-top: 8px; }
 .code-old { border-bottom: 1px solid var(--c-code-line); }
+
+/* 同一步要改兩處時，兩個程式碼框之間 */
+.codebox + .codebox { margin-top: 18px; }

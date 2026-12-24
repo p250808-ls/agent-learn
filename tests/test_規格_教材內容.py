@@ -6,6 +6,7 @@
 from pathlib import Path
 
 import pytest
+from edit_check import assert_found_once, assert_same_after_edits
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from app.content import load_course, pack_files, restart_files
@@ -108,16 +109,21 @@ def _code_same(world, course, path):
 
 @then(parsers.re(r"要找的那一行在「(?P<path>.+)」裡找得到"))
 def _old_in(world, path):
-    text = (ROOT / path).read_text(encoding="utf-8")   # 「」裡是檔名（輸入），讀不到就報錯
-    assert text.count(world["step"].old + "\n") == 1   # 只能有一處，讀者才不會改錯地方
+    world["before"] = (ROOT / path).read_text(encoding="utf-8")   # 「」裡是檔名（輸入），讀不到就報錯
+    assert world["step"].edits, "這一步沒有要改的地方"
+    for edit in world["step"].edits:
+        assert_found_once(world["before"], edit["old"])
 
 
 @then(parsers.re(r"換上去的內容在「(?P<path>.+)」裡找得到"))
 def _new_in(world, course, path):
     # 位置：必須就是這個主題、這一關的完成版（別關的檔案也可能剛好有同樣幾行）
     assert course.code_path(world["theme"], world["level"].number, world["step"].number) == ROOT / path
-    text = (ROOT / path).read_text(encoding="utf-8")
-    assert world["step"].new[world["theme"]] + "\n" in text
+    after = (ROOT / path).read_text(encoding="utf-8")
+    for edit in world["step"].edits:
+        assert edit["new"][world["theme"]] + "\n" in after
+    # 真的把每一處都換上去，整份要和完成版相同（只有第一行的說明可以不同）
+    assert_same_after_edits(world["before"], after, world["step"].edits, world["theme"])
 
 
 @then(parsers.re(r"第三個選擇是「(?P<choice>.+)」"))

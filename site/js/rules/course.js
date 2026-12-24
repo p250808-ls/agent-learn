@@ -28,6 +28,21 @@ export function stepCode(step, theme) {
   return step.code ? step.code[theme] : null;
 }
 
+/** 「只改這幾行」的每一處：要找的內容，和這個主題要換上去的內容。 */
+export function stepEdits(step, theme) {
+  return (step.edits || []).map((edit) => ({ old: edit.old, code: edit.new[theme] }));
+}
+
+/** 這個主題的預期輸出。 */
+export function levelOutput(level, theme) {
+  return level.output[theme];
+}
+
+/** 這個主題「從本關起點重來」的下載檔。 */
+export function restartFile(level, theme) {
+  return level.restart[theme];
+}
+
 /** 「我跟丟了」第三個選擇在畫面上的名稱：第 1 關直接寫要做的事，其他關寫「從本關起點重來」。 */
 export function restartLabel(level, restartText) {
   return level.number === 1 ? level.lost[2] : restartText;
