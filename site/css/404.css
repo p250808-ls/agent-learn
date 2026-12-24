@@ -1,0 +1,6 @@
+/* 找不到頁面（404.html）的樣式：放在檔案裡，安全設定只准讀網站自己的樣式檔 */
+body { margin: 0; background: #F6F9FA; color: #22282D; font: 17px/1.8 "Noto Sans TC", system-ui, sans-serif; }
+main { max-width: 40em; margin: 0 auto; padding: 48px 24px; }
+h1 { color: #0F2540; font: 700 28px/1.4 "Noto Serif TC", serif; }
+a { color: #165E83; }
+a:focus-visible { outline: 3px solid #F2A900; outline-offset: 2px; box-shadow: 0 0 0 2px #0F2540; }

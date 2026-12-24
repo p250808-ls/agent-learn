@@ -20,3 +20,6 @@ report.md
 # 網站建置時從教材和完成版產生（tools/build_site.py），不另外存一份
 site/data/
 site/downloads/
+
+# 套件漏洞掃描時從 uv.lock 匯出的清單（每次重新產生）
+all-requirements.txt

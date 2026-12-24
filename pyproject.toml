@@ -34,7 +34,14 @@ line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP"]
+# S：資安規則（等同 bandit），例如寫死的密碼、危險的執行指令方式
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+# 專案規則要求測試比對一律用 assert，所以測試資料夾不套用「不要用 assert」
+"tests/**" = ["S101"]
+# 守門員在比對「>&」這個符號，被誤認成寫死的密碼；.claude/ 的檔案不由 AI 修改，只能在這裡註明
+".claude/hooks/guard.py" = ["S105"]
 
 [tool.ruff.lint.isort]
 # 練習程式各關互相 import 的本地檔案，不是外部套件

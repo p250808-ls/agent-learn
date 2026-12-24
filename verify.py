@@ -32,7 +32,9 @@ def run(folder, lines=(), script="main.py", keep=False, **env):
     history = folder / "history.json"
     if not keep:
         history.unlink(missing_ok=True)
-    done = subprocess.run([sys.executable, script], cwd=folder, input="\n".join(lines) + "\n",
+    # 執行本專案的完成版程式，不經過命令列、沒有外來輸入
+    done = subprocess.run([sys.executable, script], cwd=folder,  # noqa: S603
+                          input="\n".join(lines) + "\n",
                           capture_output=True, text=True, encoding="utf-8", timeout=60, env={**ENV, **env})
     if "-v" in sys.argv:
         print(f"--- {folder.relative_to(ROOT)}/{script} {list(lines)}\n{done.stdout}{done.stderr}")
@@ -94,7 +96,9 @@ def main():
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    server = subprocess.Popen([sys.executable, str(ROOT / "mock_server.py")], stdout=subprocess.DEVNULL, env=ENV)
+    # 啟動本專案的離線模擬伺服器，指令寫死
+    server = subprocess.Popen([sys.executable, str(ROOT / "mock_server.py")],  # noqa: S603
+                              stdout=subprocess.DEVNULL, env=ENV)
     try:
         wait_server()
         sys.exit(1 if main() else 0)

@@ -447,7 +447,8 @@ def _theme_is(ui, theme):
 def _axe(ui, a, b):
     assert a in IMPACTS and b in IMPACTS, f"不認得的嚴重程度：{a}、{b}"
     page = ui["page"]
-    page.add_script_tag(content=_axe_script())
+    # 網站只准執行自己的程式（安全設定），所以 axe 不塞進網頁，改從測試工具的通道直接執行
+    page.evaluate(_axe_script())
     result = page.evaluate("async () => JSON.stringify(await axe.run())")
     bad = [v for v in json.loads(result)["violations"] if v["impact"] in (IMPACTS[a], IMPACTS[b])]
     assert not bad, "；".join(f"{v['id']}（{v['impact']}）：{v['help']}" for v in bad)

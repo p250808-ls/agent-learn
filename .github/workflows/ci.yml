@@ -26,6 +26,34 @@ jobs:
       - name: 兩個主題、每一關的完成版（離線模擬伺服器，不需要金鑰）
         run: uv run --no-project --python 3.12 --with-requirements requirements.txt python verify.py
 
+  security:
+    name: 資安檢查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # 金鑰掃描要看整個 git 歷史
+      - uses: astral-sh/setup-uv@v6
+
+      - name: 套件漏洞掃描（pip-audit：開發用套件＋練習包 requirements.txt）
+        run: |
+          uv export --all-groups --no-hashes --no-emit-project --format requirements-txt -o all-requirements.txt
+          if ! uvx pip-audit --progress-spinner off -r all-requirements.txt -r requirements.txt; then
+            printf '\n### ❌ 套件有已知漏洞\n請 AI 看上面的清單，把有漏洞的套件升級到修好的版本。\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: 金鑰掃描（gitleaks：整個 git 歷史有沒有提交過金鑰或密碼）
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_COMMENTS: false
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+
+      - name: 金鑰掃描沒通過時的說明
+        if: failure()
+        run: printf '\n### ❌ 資安檢查沒通過\n可能是套件有漏洞，或程式裡出現金鑰、密碼。金鑰請放在 GitHub Secrets 或 Cloudflare secrets，**不要貼到程式或對話裡**；已經提交的金鑰要先到服務商撤銷換新。\n' >> "$GITHUB_STEP_SUMMARY"
+
   check:
     name: 規格、靜態檢查、覆蓋率、變異測試
     runs-on: ubuntu-latest
