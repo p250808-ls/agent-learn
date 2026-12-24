@@ -10,7 +10,7 @@ TEXTBOOK = "docs/專案一逐關教材.md"
 # 讀檔一律用 UTF-8。寫成 "UTF-8"（大寫）意思完全一樣、任何測試都分不出來，所以這一行不做變異測試（使用者同意）
 ENCODING = "utf-8"  # pragma: no mutate
 THEMES = {"電商": "shop", "軟體公司": "software"}
-BUILT = (1, 2, 3)  # 已經做成網頁的關卡
+BUILT = (1, 2, 3, 4)  # 已經做成網頁的關卡
 PACK = ("agent-lab/.env.example", "agent-lab/mock_server.py", "agent-lab/requirements.txt")
 
 LEVEL_HEADING = re.compile(r"^## 第 (\d+) 關：(.+)$", re.M)
@@ -83,7 +83,9 @@ class Level:
     output_before: str = ""
     output_after: str = ""
     checks: list[str] = field(default_factory=list)
+    checks_note: str = ""
     errors: list[dict] = field(default_factory=list)
+    errors_note: str = ""
     challenge: str = ""
     hints: list[dict] = field(default_factory=list)
 
@@ -94,7 +96,9 @@ class Level:
         return {"number": self.number, "title": self.title, "problem": self.problem,
                 "steps": [s.to_dict() for s in self.steps], "explain": self.explain, "output": self.output,
                 "output_before": self.output_before, "output_after": self.output_after,
-                "checks": self.checks, "errors": self.errors, "challenge": self.challenge, "hints": self.hints}
+                "checks": self.checks, "checks_note": self.checks_note,
+                "errors": self.errors, "errors_note": self.errors_note,
+                "challenge": self.challenge, "hints": self.hints}
 
 
 def _items(text: str) -> list[tuple[int, str]]:
@@ -109,6 +113,11 @@ def _items(text: str) -> list[tuple[int, str]]:
 def _sections(text: str) -> dict[str, str]:
     parts = SECTION.split(text)
     return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
+
+
+def _below(text: str, mark: str) -> str:
+    """清單或表格下方的說明：拿掉開頭是 mark 的那些行，剩下的就是說明。"""
+    return "\n".join(line for line in text.split("\n") if not line.startswith(mark)).strip()
 
 
 def _output(text: str) -> tuple[str, dict[str, str], str]:
@@ -126,8 +135,11 @@ def _level(number: int, title: str, text: str) -> Level:
     level.explain = sec["程式在做什麼"]
     level.output_before, level.output, level.output_after = _output(sec["預期輸出"])
     level.checks = re.findall(r"^- \[ \] (.+)$", sec["做到這裡才算完成"], re.M)
-    rows = [line.removeprefix("| ").removesuffix(" |").split(" | ") for line in sec["常見錯誤"].split("\n")[2:]]
+    level.checks_note = _below(sec["做到這裡才算完成"], "- [ ] ")
+    table = [line for line in sec["常見錯誤"].split("\n") if line.startswith("|")]
+    rows = [line.removeprefix("| ").removesuffix(" |").split(" | ") for line in table[2:]]
     level.errors = [{"see": r[0], "cause": r[1], "fix": r[2]} for r in rows]
+    level.errors_note = _below(sec["常見錯誤"], "|")
     level.challenge = sec["小挑戰"].partition("<details>")[0].strip()
     level.hints = [{"title": t, "body": b.strip()} for t, b in DETAILS.findall(sec["小挑戰"])]
     return level

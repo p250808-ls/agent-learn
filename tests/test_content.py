@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.content import THEMES, Course, _output, load_course, pack_files, plain, restart_files
+from app.content import THEMES, Course, _below, _output, load_course, pack_files, plain, restart_files
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,7 +23,7 @@ def test_全部關卡標題都讀得到(course):
 
 
 def test_只解析做成網頁的關卡(course):
-    assert sorted(course.levels) == [1, 2, 3]   # 使用者定案：第 3 關也做成網頁
+    assert sorted(course.levels) == [1, 2, 3, 4]   # 使用者定案：第 4 關也做成網頁
     assert load_course(ROOT, built=(1,)).levels.keys() == {1}
 
 
@@ -92,6 +92,21 @@ def test_常見錯誤的三欄(course):
     assert errors[-1]["fix"] == "使用原本那個，或先關閉它"
 
 
+def test_清單和表格下方的說明也留著(course):
+    assert course.level(1).checks_note == ("**有用 Claude Code 的人請注意：** 金鑰只放在這個專案的 `.env`，"
+                                           "不要設成 Windows 環境變數，以免其他程式也讀到並使用它。")
+    assert course.level(1).errors_note == ""
+    level = course.level(4)
+    assert level.checks_note == ""
+    assert level.errors_note == ("**正式系統要注意：** `history.json` 是明文，而且所有人共用一份。"
+                                 "多人使用時，必須依使用者分開儲存，並避免存入個資。")
+    assert [e["see"] for e in level.errors] == ["重開後忘記", "只記得問題，不記得回答", "檔案裡是 `\\u` 開頭的文字"]
+
+
+def test_下方的說明有好幾段時_分段保留():
+    assert _below("- [ ] 甲\n- [ ] 乙\n\n第一段\n\n第二段", "- [ ] ") == "第一段\n\n第二段"
+
+
 def test_小挑戰與分層提示(course):
     level = course.level(2)
     assert level.challenge == "讓程式多印出「Claude 為什麼停止回答」。"
@@ -108,7 +123,8 @@ def test_轉成網站用的資料(course):
                                 "what": course.level(2).step(3).what, "see": course.level(2).step(3).see,
                                 "file": "my-agent/main.py", "change": "整份換掉", "command": None}
     assert data["steps"][0]["command"].endswith("python mock_server.py")
-    for key in ("explain", "output", "output_before", "output_after", "checks", "errors", "challenge", "hints"):
+    for key in ("explain", "output", "output_before", "output_after", "checks", "checks_note", "errors", "errors_note",
+                "challenge", "hints"):
         assert data[key] == getattr(course.level(2), key)
 
 
