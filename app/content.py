@@ -22,6 +22,8 @@ WHAT = re.compile(r"\*\*這段在做什麼：\*\*\s*(.+)")
 SEE = re.compile(r"\*\*做完應該看到什麼：\*\*\s*(.+)")
 FILE = re.compile(r"`([\w.]+\.py)`")
 DETAILS = re.compile(r"<details><summary>(.+?)</summary>\n(.*?)</details>", re.S)
+# 預期輸出的框；分主題寫時，框的上一段是「**電商**」或「**軟體公司**」
+OUTPUT = re.compile(r"(?:^\*\*(\S+)\*\*\n\n)?^```text\n(.*?)\n```$", re.M | re.S)
 MARKS = re.compile(r"`|\*\*")
 
 
@@ -77,7 +79,9 @@ class Level:
     problem: str = ""
     steps: list[Step] = field(default_factory=list)
     explain: str = ""
-    output: str = ""
+    output: dict[str, str] = field(default_factory=dict)   # 主題 → 預期輸出
+    output_before: str = ""
+    output_after: str = ""
     checks: list[str] = field(default_factory=list)
     errors: list[dict] = field(default_factory=list)
     challenge: str = ""
@@ -89,6 +93,7 @@ class Level:
     def to_dict(self) -> dict:
         return {"number": self.number, "title": self.title, "problem": self.problem,
                 "steps": [s.to_dict() for s in self.steps], "explain": self.explain, "output": self.output,
+                "output_before": self.output_before, "output_after": self.output_after,
                 "checks": self.checks, "errors": self.errors, "challenge": self.challenge, "hints": self.hints}
 
 
@@ -106,12 +111,20 @@ def _sections(text: str) -> dict[str, str]:
     return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
 
 
+def _output(text: str) -> tuple[str, dict[str, str], str]:
+    """預期輸出：框前面的說明、每個主題的輸出、框後面的說明。教材只寫一份時，兩個主題共用。"""
+    found = list(OUTPUT.finditer(text))
+    codes = {m.group(1): m.group(2) for m in found}
+    output = {theme: codes.get(theme) or codes[None] for theme in THEMES}
+    return text[:found[0].start()].strip(), output, text[found[-1].end():].strip()
+
+
 def _level(number: int, title: str, text: str) -> Level:
     level = Level(number, title, problem=text.partition("### ")[0].strip().removeprefix("**要解決的問題：** "))
     sec = _sections(text.partition("\n---")[0])   # 這一關到第一條分隔線為止，後面的章節不算
     level.steps = [_step(number, body) for number, body in _items(sec["步驟"])]
     level.explain = sec["程式在做什麼"]
-    level.output = FENCE.search(sec["預期輸出"]).group(2).removesuffix("\n")
+    level.output_before, level.output, level.output_after = _output(sec["預期輸出"])
     level.checks = re.findall(r"^- \[ \] (.+)$", sec["做到這裡才算完成"], re.M)
     rows = [line.removeprefix("| ").removesuffix(" |").split(" | ") for line in sec["常見錯誤"].split("\n")[2:]]
     level.errors = [{"see": r[0], "cause": r[1], "fix": r[2]} for r in rows]

@@ -472,6 +472,11 @@ def _output_first_line(ui, line):
     assert _explain(ui).get_by_test_id("output").inner_text().split("\n")[0] == line
 
 
+@then(parsers.re(r"預期輸出的說明有「(?P<text>.+)」$"))
+def _output_note(ui, text):
+    assert text in _explain(ui).get_by_test_id("output-after").inner_text()
+
+
 @then(parsers.re(r"「(?P<title>[^」]+)」有一張「(?P<rows>\d+)」列的表格$"))
 def _explain_table(ui, title, rows):
     panel = _explain(ui)
