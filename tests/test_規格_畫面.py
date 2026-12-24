@@ -15,7 +15,7 @@ scenarios("../specs/畫面.feature")
 
 SCREENS = {"電腦": (1280, 800), "窄螢幕": (700, 900), "手機": (375, 812)}
 PAGES = {"首頁": "/", "第 1 關": "/level.html?n=1", "第 2 關": "/level.html?n=2", "第 3 關": "/level.html?n=3",
-         "第 4 關": "/level.html?n=4"}
+         "第 4 關": "/level.html?n=4", "第 5 關": "/level.html?n=5"}
 # axe 的嚴重程度：嚴重 = critical、重大 = serious
 IMPACTS = {"嚴重": "critical", "重大": "serious"}
 
@@ -491,3 +491,31 @@ def _explain_table(ui, title, rows):
 def _panel_note(ui, part, text):
     note = {"完成檢查": "checks-note", "常見錯誤": "errors-note"}[part]
     assert text in ui["page"].get_by_test_id(note).inner_text()
+
+
+# ── 只改這幾行 ──
+
+def _under(ui, label):
+    """程式碼框裡，標題「label」下面那一段程式碼。"""
+    title = ui["page"].get_by_test_id("code").locator("p").get_by_text(label, exact=True)
+    assert title.count() == 1, f"程式碼框裡沒有「{label}」"
+    return title.locator("xpath=following-sibling::pre[1]").inner_text()
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」下面是「(?P<code>.+)」$"))
+def _code_under(ui, label, code):
+    assert _under(ui, label).strip() == code
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」下面第一行是「(?P<code>.+)」$"))
+def _first_under(ui, label, code):
+    assert _under(ui, label).split("\n")[0].strip() == code
+
+
+@then(parsers.re(r"按「(?P<button>[^」]+)」時只複製「(?P<label>[^」]+)」的內容$"))
+def _copy_only(ui, button, label):
+    ui["page"].evaluate(ALLOW_COPY)
+    found = ui["page"].get_by_test_id("code").get_by_role("button", name=button, exact=True)
+    assert found.count() == 1, f"程式碼框裡沒有「{button}」按鈕"
+    found.click()
+    assert ui["page"].evaluate("window.__copied") == _under(ui, label)

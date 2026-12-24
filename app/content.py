@@ -10,7 +10,7 @@ TEXTBOOK = "docs/專案一逐關教材.md"
 # 讀檔一律用 UTF-8。寫成 "UTF-8"（大寫）意思完全一樣、任何測試都分不出來，所以這一行不做變異測試（使用者同意）
 ENCODING = "utf-8"  # pragma: no mutate
 THEMES = {"電商": "shop", "軟體公司": "software"}
-BUILT = (1, 2, 3, 4)  # 已經做成網頁的關卡
+BUILT = (1, 2, 3, 4, 5)  # 已經做成網頁的關卡
 PACK = ("agent-lab/.env.example", "agent-lab/mock_server.py", "agent-lab/requirements.txt")
 
 LEVEL_HEADING = re.compile(r"^## 第 (\d+) 關：(.+)$", re.M)
@@ -48,6 +48,8 @@ class Step:
     file: str | None = None
     change: str | None = None
     command: str | None = None
+    old: str | None = None
+    new: str | None = None
 
     def plain(self, part: str) -> str:
         return plain(getattr(self, part))
@@ -56,8 +58,17 @@ class Step:
         return (self.command or "").split("\n")
 
     def to_dict(self) -> dict:
-        return {"number": self.number, "intro": self.intro, "name": self.name, "what": self.what, "see": self.see,
+        data = {"number": self.number, "intro": self.intro, "name": self.name, "what": self.what, "see": self.see,
                 "file": self.file, "change": self.change, "command": self.command}
+        if self.new:   # 只有「只改這幾行」的步驟才有
+            data |= {"old": self.old, "new": self.new}
+        return data
+
+
+def _code(fence: re.Match) -> str:
+    """程式碼框的內容，只去掉清單的縮排，保留程式碼自己的縮排。"""
+    indent = len(fence.group()) - len(fence.group().lstrip(" "))
+    return "\n".join(line[indent:] for line in fence.group(2).removesuffix("\n").split("\n"))
 
 
 def _step(number: int, body: str) -> Step:
@@ -67,6 +78,9 @@ def _step(number: int, body: str) -> Step:
     if fence and fence.group(1) == "python":
         step.file = "my-agent/" + FILE.findall(intro)[-1]
         step.change = "整份換掉" if "全部換成" in intro else "新檔案"
+        if "找到這一行" in intro:
+            step.change = "只改這幾行"
+            step.old, step.new = (_code(m) for m in FENCE.finditer(body))
     elif fence:
         step.command = _dedent(fence.group(2))
     return step

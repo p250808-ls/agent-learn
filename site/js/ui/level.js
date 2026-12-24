@@ -5,7 +5,7 @@ import { diffLines } from "../rules/diff.js";
 import * as P from "../rules/progress.js";
 import { loadState, saveState } from "../store.js";
 import { MAP, T } from "../text.js";
-import { codeBox, commandBox } from "./codebox.js";
+import { codeBox, editBox, commandBox } from "./codebox.js";
 import { append, clear, h, scrollBehavior } from "./dom.js";
 import { blocks, inline } from "./md.js";
 
@@ -170,7 +170,9 @@ function stepPanel(level) {
   const see = h("section", { class: "explain" }, h("h3", {}, T.see), h("p", {}, inline(step.see)));
   let box = null;
   if (code !== null) {
-    box = codeBox({ code, file: step.file, change: step.change, open: !MOBILE.matches, notify });
+    box = step.new
+      ? editBox({ step, open: !MOBILE.matches, notify })
+      : codeBox({ code, file: step.file, change: step.change, open: !MOBILE.matches, notify });
   } else if (step.command) {
     box = commandBox({ command: step.command, notify });
   }
