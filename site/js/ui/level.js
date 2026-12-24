@@ -112,6 +112,7 @@ function sideNav(level) {
     h(
       "nav",
       { "aria-label": "本關其他內容", class: "side-links" },
+      link(T.explain, "explain"),
       link(T.checks, "checks"),
       link(T.errors, "errors"),
       link(T.challenge, "challenge"),
@@ -123,7 +124,7 @@ function sideNav(level) {
 
 function stepActions(level, step, done) {
   const last = step.number === level.steps.length;
-  const after = () => (last ? go({ view: "checks", focus: "view" }) : go({ step: step.number + 1, focus: "step" }));
+  const after = () => (last ? go({ view: "explain", focus: "view" }) : go({ step: step.number + 1, focus: "step" }));
   if (MOBILE.matches) {
     const toggle = done
       ? h("button", { type: "button", class: "btn-secondary", onclick: () => mark(step, false) }, T.undo)
@@ -367,6 +368,28 @@ function challengePanel(level) {
   );
 }
 
+// ── 程式在做什麼、預期輸出 ──
+
+function explainPanel(level) {
+  return h(
+    "section",
+    { class: "view-panel", testid: "explain", "aria-labelledby": "view-title" },
+    h("h2", { id: "view-title", tabindex: "-1" }, T.explain),
+    h("div", { testid: "explain-body" }, blocks(level.explain)),
+    h("h3", {}, T.output),
+    h("pre", { class: "md-pre", tabindex: "0", testid: "output" }, h("code", {}, level.output)),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "btn-primary",
+      onclick: () => go({ view: "checks", focus: "view" }) }, T.checks), backButton()),
+  );
+}
+
+// 要解決的問題：可能不只一段（例如第 3 關多一段「白話解釋 Token」），標題放在第一段前面
+function problemBox(level) {
+  const parts = blocks(level.problem);
+  parts[0].prepend(h("strong", {}, T.problem));
+  return h("div", { class: "problem" }, parts);
+}
+
 // ── 手機下方按鈕 ──
 
 function mobileBar(level) {
@@ -375,7 +398,7 @@ function mobileBar(level) {
     onclick: () => go({ step: app.step - 1, focus: "step" }) }, T.prev);
   const last = app.step === level.steps.length;
   const next = h("button", { type: "button", class: "btn-primary",
-    onclick: () => (last ? go({ view: "checks", focus: "view" }) : go({ step: app.step + 1, focus: "step" })) },
+    onclick: () => (last ? go({ view: "explain", focus: "view" }) : go({ step: app.step + 1, focus: "step" })) },
   T.readNext);
   return h("div", { class: "mobile-bar" }, prev, next);
 }
@@ -405,7 +428,8 @@ function render() {
   }
   document.title = `${T.levelTitle(app.n, level.title)}｜${T.site}`;
   save(P.setLast(app.state, theme(), app.n, app.step));
-  const views = { step: stepPanel, checks: checksPanel, errors: errorsPanel, challenge: challengePanel };
+  const views = { step: stepPanel, explain: explainPanel, checks: checksPanel, errors: errorsPanel,
+    challenge: challengePanel };
   const notices = h("div", { role: "status", testid: "notices", class: "notices", hidden: app.notices.length === 0 },
     app.notices.map((text) => h("p", {}, text)));
   app.notices = [];
@@ -423,7 +447,7 @@ function render() {
           "div",
           { class: "content" },
           h("p", { class: "step-count", testid: "step-count" }, T.stepCount(app.step, level.steps.length)),
-          app.view === "step" ? h("p", { class: "problem" }, h("strong", {}, T.problem), inline(level.problem)) : null,
+          app.view === "step" ? problemBox(level) : null,
           notices,
           views[app.view](level),
         ),

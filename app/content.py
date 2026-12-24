@@ -10,6 +10,7 @@ TEXTBOOK = "docs/專案一逐關教材.md"
 # 讀檔一律用 UTF-8。寫成 "UTF-8"（大寫）意思完全一樣、任何測試都分不出來，所以這一行不做變異測試（使用者同意）
 ENCODING = "utf-8"  # pragma: no mutate
 THEMES = {"電商": "shop", "軟體公司": "software"}
+BUILT = (1, 2, 3)  # 已經做成網頁的關卡
 PACK = ("agent-lab/.env.example", "agent-lab/mock_server.py", "agent-lab/requirements.txt")
 
 LEVEL_HEADING = re.compile(r"^## 第 (\d+) 關：(.+)$", re.M)
@@ -91,6 +92,15 @@ class Level:
                 "checks": self.checks, "errors": self.errors, "challenge": self.challenge, "hints": self.hints}
 
 
+def _items(text: str) -> list[tuple[int, str]]:
+    """切出每一步（編號、內容）。程式碼框裡的「1. 2.」（例如提示詞的規則）不算新的一步。"""
+    # 先把程式碼框換成一樣長的空白再找編號，位置不變，內容從原文切
+    masked = FENCE.sub(lambda m: " " * len(m.group()), text)
+    starts = list(ITEM.finditer(masked))
+    cuts = [m.start() for m in starts] + [len(text)]
+    return [(int(m.group(1)), text[m.start(2):cuts[i + 1]]) for i, m in enumerate(starts)]
+
+
 def _sections(text: str) -> dict[str, str]:
     parts = SECTION.split(text)
     return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
@@ -99,8 +109,7 @@ def _sections(text: str) -> dict[str, str]:
 def _level(number: int, title: str, text: str) -> Level:
     level = Level(number, title, problem=text.partition("### ")[0].strip().removeprefix("**要解決的問題：** "))
     sec = _sections(text.partition("\n---")[0])   # 這一關到第一條分隔線為止，後面的章節不算
-    items = ITEM.split(sec["步驟"])
-    level.steps = [_step(int(items[i]), items[i + 1] + items[i + 2]) for i in range(1, len(items), 3)]
+    level.steps = [_step(number, body) for number, body in _items(sec["步驟"])]
     level.explain = sec["程式在做什麼"]
     level.output = FENCE.search(sec["預期輸出"]).group(2).removesuffix("\n")
     level.checks = re.findall(r"^- \[ \] (.+)$", sec["做到這裡才算完成"], re.M)
@@ -139,7 +148,7 @@ class Course:
         return ["比對這一步", "看本關常見錯誤", third]
 
 
-def load_course(root: Path, built: tuple[int, ...] = (1, 2)) -> Course:
+def load_course(root: Path, built: tuple[int, ...] = BUILT) -> Course:
     root = Path(root)
     return Course(root, (root / TEXTBOOK).read_text(encoding=ENCODING), built)
 

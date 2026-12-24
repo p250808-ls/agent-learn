@@ -14,7 +14,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 scenarios("../specs/畫面.feature")
 
 SCREENS = {"電腦": (1280, 800), "窄螢幕": (700, 900), "手機": (375, 812)}
-PAGES = {"首頁": "/", "第 1 關": "/level.html?n=1", "第 2 關": "/level.html?n=2"}
+PAGES = {"首頁": "/", "第 1 關": "/level.html?n=1", "第 2 關": "/level.html?n=2", "第 3 關": "/level.html?n=3"}
 # axe 的嚴重程度：嚴重 = critical、重大 = serious
 IMPACTS = {"嚴重": "critical", "重大": "serious"}
 
@@ -141,7 +141,7 @@ def _open_step(ui, n, m):
     ui["opened_step"] = m  # 「剛才操作的那一步」：在打開時記下來，不事後看畫面停在哪一步
 
 
-@when(parsers.re(r"打開第「(?P<n>\d+)」關的(?P<part>完成檢查|小挑戰)"))
+@when(parsers.re(r"打開第「(?P<n>\d+)」關的(?P<part>程式在做什麼|完成檢查|小挑戰)$"))
 def _open_part(ui, n, part):
     _go(ui, f"/level.html?n={n}")
     _click(ui, part)
@@ -452,3 +452,28 @@ def _axe(ui, a, b):
     result = page.evaluate("async () => JSON.stringify(await axe.run())")
     bad = [v for v in json.loads(result)["violations"] if v["impact"] in (IMPACTS[a], IMPACTS[b])]
     assert not bad, "；".join(f"{v['id']}（{v['impact']}）：{v['help']}" for v in bad)
+
+
+# ── 程式在做什麼 ──
+
+def _explain(ui):
+    return ui["page"].get_by_test_id("explain")
+
+
+@then(parsers.re(r"看到「(?P<title>[^」]+)」和「(?P<sub>[^」]+)」$"))
+def _explain_titles(ui, title, sub):
+    panel = _explain(ui)
+    assert panel.locator("h2").inner_text().strip() == title
+    assert sub in [text.strip() for text in panel.locator("h3").all_inner_texts()]
+
+
+@then(parsers.re(r"預期輸出第一行是「(?P<line>.+)」$"))
+def _output_first_line(ui, line):
+    assert _explain(ui).get_by_test_id("output").inner_text().split("\n")[0] == line
+
+
+@then(parsers.re(r"「(?P<title>[^」]+)」有一張「(?P<rows>\d+)」列的表格$"))
+def _explain_table(ui, title, rows):
+    panel = _explain(ui)
+    assert panel.locator("h2").inner_text().strip() == title
+    assert panel.get_by_test_id("explain-body").locator("table tbody tr").count() == int(rows)
