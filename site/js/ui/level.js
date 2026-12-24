@@ -379,7 +379,7 @@ function explainPanel(level) {
     h("h3", {}, T.output),
     h("div", { testid: "output-before" }, blocks(level.output_before)),
     h("pre", { class: "md-pre", tabindex: "0", testid: "output" }, h("code", {}, level.output[theme()])),
-    h("div", { testid: "output-after" }, blocks(level.output_after)),
+    h("div", { class: "output-note", testid: "output-after" }, blocks(level.output_after)),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn-primary",
       onclick: () => go({ view: "checks", focus: "view" }) }, T.checks), backButton()),
   );
