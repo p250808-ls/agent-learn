@@ -106,6 +106,20 @@ def _code_same(world, course, path):
     assert course.code(world["theme"], level, step) == expected
 
 
+@then(parsers.re(r"要找的那一行在「(?P<path>.+)」裡找得到"))
+def _old_in(world, path):
+    text = (ROOT / path).read_text(encoding="utf-8")   # 「」裡是檔名（輸入），讀不到就報錯
+    assert text.count(world["step"].old + "\n") == 1   # 只能有一處，讀者才不會改錯地方
+
+
+@then(parsers.re(r"換上去的內容在「(?P<path>.+)」裡找得到"))
+def _new_in(world, course, path):
+    # 位置：必須就是這個主題、這一關的完成版（別關的檔案也可能剛好有同樣幾行）
+    assert course.code_path(world["theme"], world["level"].number, world["step"].number) == ROOT / path
+    text = (ROOT / path).read_text(encoding="utf-8")
+    assert world["step"].new + "\n" in text
+
+
 @then(parsers.re(r"第三個選擇是「(?P<choice>.+)」"))
 def _third(world, choice):
     assert world["lost"][2] == choice

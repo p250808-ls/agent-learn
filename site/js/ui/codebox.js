@@ -52,6 +52,27 @@ export function codeBox({ code, file, change, open, notify }) {
   );
 }
 
+/** 「只改這幾行」：上面是要找的那一行，下面是換上去的內容；複製按鈕只複製要換上去的。 */
+export function editBox({ step, open, notify }) {
+  const pre = h("pre", { class: "code-pre", tabindex: "0", testid: "code-text" }, step.new);
+  return h(
+    "details",
+    { class: "codebox", testid: "code", open },
+    h("summary", { class: "code-toggle", testid: "code-toggle" }, T.showCode(lineCount(step.new))),
+    h(
+      "div",
+      { class: "code-head", testid: "code-head" },
+      h("span", { class: "code-file" }, step.file),
+      h("span", { class: "code-change" }, step.change),
+      copyButton(pre, notify),
+    ),
+    h("p", { class: "code-label" }, T.findLine),
+    h("pre", { class: "code-pre code-old", tabindex: "0", testid: "code-old" }, step.old),
+    h("p", { class: "code-label" }, T.replaceWith),
+    pre,
+  );
+}
+
 /** 指令框（PowerShell）：一律展開，指令短，手機也看得到。 */
 export function commandBox({ command, notify }) {
   const pre = h("pre", { class: "code-pre", tabindex: "0", testid: "command-text" }, command);
