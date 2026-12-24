@@ -52,6 +52,9 @@ export const T = {
   mobileTip: "手機適合先讀懂，動手寫請用電腦。兩邊的進度分開記。",
   mobileNoSync: "已打勾。進度只存在這台裝置，電腦上不會同步。",
 
+  explain: "程式在做什麼",
+  output: "預期輸出",
+  table: "表格",
   checks: "完成檢查",
   checksTitle: "做到這裡才算完成",
   nextLevel: "下一關",

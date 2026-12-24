@@ -23,7 +23,7 @@ def test_全部關卡標題都讀得到(course):
 
 
 def test_只解析做成網頁的關卡(course):
-    assert sorted(course.levels) == [1, 2]
+    assert sorted(course.levels) == [1, 2, 3]   # 使用者定案：第 3 關也做成網頁
     assert load_course(ROOT, built=(1,)).levels.keys() == {1}
 
 

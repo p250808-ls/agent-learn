@@ -241,3 +241,8 @@ th { background: var(--c-tint); }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+/* 要解決的問題可能有好幾段；程式在做什麼的表格 */
+.problem p { margin: 0; }
+.problem p + p { margin-top: 8px; }
+.view-panel .table-wrap { margin: 12px 0 20px; }
