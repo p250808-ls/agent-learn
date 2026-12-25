@@ -422,9 +422,11 @@ def _reveal(ui, label, text):
 
 @then(parsers.re(r"「(?P<label>[^」]+)」是收合的"))
 def _collapsed(ui, label):
-    lost = ui["page"].get_by_test_id("lost")
-    assert lost.locator("summary").inner_text().strip() == label
-    assert lost.evaluate("el => el.open") is False
+    # 「要解決的問題」看它自己那一塊；其他一律看「我跟丟了」，檢查方式相同
+    box = ui["page"].get_by_test_id("problem" if label == "要解決的問題" else "lost")
+    assert box.locator("summary").count() == 1, f"「{label}」沒有可以點開的標題"
+    assert box.locator("summary").inner_text().strip() == label
+    assert box.evaluate("el => el.open") is False
 
 
 @then(parsers.re(r"選擇依序是「(?P<choices>.+)」"))
@@ -526,3 +528,186 @@ def _copy_only(ui, button, label):
     assert found.count() == 1, f"程式碼框裡沒有「{button}」按鈕"
     found.click()
     assert ui["page"].evaluate("window.__copied") == _under(ui, label)
+
+
+# ── 手機：要解決的問題 ──
+
+def _problem(ui, label):
+    """「要解決的問題」那一塊；標題要和規格寫的一樣（直接展開時，標題後面多一個冒號）。"""
+    box = ui["page"].get_by_test_id("problem")
+    assert box.count() == 1, f"畫面上沒有「{label}」"
+    title = box.locator("summary, strong").first.text_content().strip().removesuffix("：")
+    assert title == label
+    return box
+
+
+def _in_problem(ui, label, text):
+    found = _problem(ui, label).get_by_text(text)
+    assert found.count() == 1, f"「{label}」裡沒有「{text}」"   # 看不到時也要確定內容還在，只是收起來
+    return found
+
+
+@when(parsers.re(r"點開「(?P<label>.+)」$"))
+def _unfold(ui, label):
+    _problem(ui, label).locator("summary").click()
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」是展開的$"))
+def _unfolded(ui, label):
+    box = _problem(ui, label)
+    assert box.is_visible(), f"「{label}」沒有顯示"
+    # 沒有收合功能（整塊直接顯示），或有收合功能而且是打開的
+    assert box.evaluate("el => el.tagName !== 'DETAILS' || el.open")
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」裡看得到「(?P<text>.+)」$"))
+def _problem_shows(ui, label, text):
+    assert _in_problem(ui, label, text).is_visible()
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」裡看不到「(?P<text>.+)」$"))
+def _problem_hides(ui, label, text):
+    assert not _in_problem(ui, label, text).is_visible()
+
+
+# ── 手機：本關其他內容 ──
+
+def _more(ui, label):
+    """手機頁面最下面的「本關其他內容」；標題要和規格寫的一樣。"""
+    nav = ui["page"].get_by_test_id("more")
+    assert nav.count() == 1, f"頁面最下面沒有「{label}」"
+    assert nav.locator("h2").inner_text().strip() == label
+    return nav
+
+
+def _names(rows):
+    return [text.strip() for text in rows.get_by_test_id("more-name").all_inner_texts()]
+
+
+@when("滑到頁面最底")
+def _to_bottom(ui):
+    ui["page"].evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+
+
+@then(parsers.re(r"頁面最下面的「(?P<label>[^」]+)」依序是「(?P<names>.+)」$"))
+def _more_names(ui, label, names):
+    nav = _more(ui, label)
+    assert _names(nav) == names.split("、")
+    above = ui["page"].get_by_test_id("lost").bounding_box()
+    assert nav.bounding_box()["y"] >= above["y"] + above["height"], f"「{label}」不在頁面最下面"
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」沒有標示目前所在的項目$"))
+def _more_none(ui, label):
+    nav = _more(ui, label)
+    assert nav.locator("button").count() > 0
+    assert nav.locator("[aria-current]").count() == 0
+    assert nav.get_by_test_id("more-here").count() == 0
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」只標示「(?P<name>.+)」是目前所在的項目$"))
+def _more_current(ui, label, name):
+    assert _names(_more(ui, label).locator("[aria-current]")) == [name]
+
+
+@then(parsers.re(r"只有目前所在的項目是「(?P<weight>.+)」，旁邊寫著「(?P<text>.+)」$"))
+def _more_not_color_only(ui, weight, text):
+    assert weight == "粗體", f"不認得的字體：{weight}"
+    rows = ui["page"].get_by_test_id("more").locator("button").evaluate_all("""els => els.map(el => ({
+        current: el.getAttribute('aria-current') === 'page',
+        bold: Number(getComputedStyle(el.querySelector('[data-testid="more-name"]')).fontWeight) >= 700,
+        here: [...el.querySelectorAll('[data-testid="more-here"]')].map(e => e.innerText) }))""")
+    assert sum(row["current"] for row in rows) == 1
+    assert all(row["bold"] == row["current"] for row in rows), "粗體的項目和目前所在的項目不一致"
+    assert [row["here"] for row in rows] == [[text] if row["current"] else [] for row in rows]
+    assert ui["page"].get_by_test_id("more-here").is_visible()
+
+
+@then(parsers.re(r"螢幕閱讀器把目前所在的項目讀成「(?P<name>.+)」$"))
+def _more_spoken(ui, name):
+    # 用瀏覽器給螢幕閱讀器的名稱去找，還要標成「目前頁面」
+    found = ui["page"].get_by_test_id("more").get_by_role("button", name=name, exact=True)
+    assert found.count() == 1, f"螢幕閱讀器讀不到「{name}」"
+    assert found.get_attribute("aria-current") == "page"
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」的最後一項是「(?P<name>.+)」$"))
+def _more_last(ui, label, name):
+    assert _names(_more(ui, label))[-1:] == [name]
+
+
+@then(parsers.re(r"最後一項整個在下方按鈕「(?P<button>.+)」的上面$"))
+def _more_not_covered(ui, button):
+    page = ui["page"]
+    bar = page.get_by_test_id("mobile-bar")
+    assert bar.get_by_role("button", name=button, exact=True).count() == 1, f"下方沒有「{button}」按鈕"
+    last, below = page.get_by_test_id("more").locator("button").last.bounding_box(), bar.bounding_box()
+    assert last["y"] >= 0, "最後一項不在畫面上"
+    assert last["y"] + last["height"] <= below["y"], "最後一項被下方按鈕蓋住了"
+
+
+# ── 手機：左右捲動 ──
+
+@when(parsers.re(r"逐一打開第「(?P<n>\d+)」關的每一步和每一項其他內容，能展開的都展開$"))
+def _visit_all(ui, n):
+    page = ui["page"]
+    ui["visited"] = {}
+
+    def record(name):
+        # 從最後一個往前點，前面的展開後不會影響後面的順序
+        for summary in reversed(page.locator("details:not([open]) > summary:visible").all()):
+            summary.click()
+        ui["visited"][name] = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth")
+
+    _go(ui, f"/level.html?n={n}")
+    for m in range(1, page.locator("[data-step-item]").count() + 1):
+        _go(ui, f"/level.html?n={n}&step={m}")
+        record(f"步驟 {m}")
+    ui["sections"] = page.get_by_test_id("more-name").all_inner_texts()
+    for name in ui["sections"]:
+        _go(ui, f"/level.html?n={n}")
+        _click(ui, name)
+        answer = page.get_by_role("button", name="看答案", exact=True)
+        if answer.count():
+            answer.click()
+        record(name)
+
+
+@then("每一頁都沒有左右捲動")
+def _none_hscroll(ui):
+    assert ui["sections"], "沒有找到任何一項其他內容，等於沒檢查到"
+    assert len(ui["visited"]) > len(ui["sections"]), "沒有檢查到任何一步"
+    wide = {name: extra for name, extra in ui["visited"].items() if extra > 0}
+    assert not wide, f"這幾頁會左右捲動（多出幾 px）：{wide}"
+
+
+# ── 程式碼字級、電腦和窄螢幕的排法 ──
+
+@then(parsers.re(r"步驟裡的程式碼框，字級是「(?P<size>.+)」px$"))
+def _code_size(ui, size):
+    assert ui["page"].get_by_test_id("code-text").evaluate("el => getComputedStyle(el).fontSize") == f"{size}px"
+
+
+@then(parsers.re(r"「(?P<title>[^」]+)」的每個黑框，字級都是「(?P<size>.+)」px$"))
+def _output_size(ui, title, size):
+    panel = _explain(ui)
+    assert panel.locator("h2").inner_text().strip() == title
+    # 量裡面真正顯示的字（code），不是外框（pre）的設定
+    sizes = panel.locator("pre code").evaluate_all("els => els.map(el => getComputedStyle(el).fontSize)")
+    assert sizes and set(sizes) == {f"{size}px"}, f"實際是 {sizes}"
+
+
+@then(parsers.re(r"步驟清單下面的連結依序是「(?P<names>.+)」$"))
+def _side_links(ui, names):
+    links = ui["page"].locator(".side-links")
+    assert links.locator("button:visible").all_inner_texts() == names.split("、")
+    steps = ui["page"].get_by_test_id("step-nav").bounding_box()
+    assert links.bounding_box()["y"] >= steps["y"] + steps["height"]
+
+
+@then(parsers.re(r"頁面最下面沒有「(?P<label>.+)」$"))
+def _no_more(ui, label):
+    # 同一組連結已經在步驟清單下面（名稱相同），最下面不可以再出現一次
+    assert ui["page"].locator(".side-links").get_attribute("aria-label") == label
+    assert ui["page"].get_by_test_id("more").count() == 0

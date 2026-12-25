@@ -9,10 +9,20 @@
 body{margin:0;background:#F6F9FA}
 a{color:#165E83}a:hover{color:#0F2540}
 button:focus-visible,a:focus-visible{outline:3px solid #F2A900;outline-offset:3px}
+code{font-family:'IBM Plex Mono',Consolas,monospace;font-size:.92em;background:#E1EDF4;border-radius:4px;padding:0 4px}
+.more{margin-top:32px;padding-top:18px;border-top:2px dashed #A9B7C0}
+.more h2{margin:0 0 6px;font-size:17px}
+.more ul{list-style:none;margin:0;padding:0}
+.more button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:8px 4px;font:inherit;text-align:left;color:#165E83;background:none;border:0;border-bottom:1px solid #B9C6CE}
+.more button span:first-child{text-decoration:underline}
+.more button[aria-current]{padding:8px 12px;color:#22282D;background:#FCEBC2;border-radius:6px}
+.more button[aria-current] span:first-child{font-weight:700;text-decoration:none}
+.more button[aria-current] span:last-child{font-size:15px;color:#7A5200}
+.second{min-height:52px;font:inherit;font-weight:500;border-radius:6px;border:2px solid #165E83;background:#FFFFFF;color:#165E83;padding:0 24px}
 </style>
 </head>
 <body>
-<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'Noto Sans TC', sans-serif; color: #22282D; background: #F6F9FA; line-height: 1.8; font-size: 16px; overflow: hidden">
+<div style="width: 390px; min-height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'Noto Sans TC', sans-serif; color: #22282D; background: #F6F9FA; line-height: 1.8; font-size: 16px">
 <header style="background: #0F2540; color: #FFFFFF; padding: 10px 20px 14px">
 <div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px">
 <a href="1-首頁.html" style="color: #FFFFFF; padding: 8px 0">所有關卡</a>
@@ -24,17 +34,29 @@ button:focus-visible,a:focus-visible{outline:3px solid #F2A900;outline-offset:3p
 </svg>
 </header>
 
-<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 22px 20px 24px; box-sizing: border-box">
+<main style="flex: 1; padding: 22px 20px 24px; box-sizing: border-box">
+<button type="button" aria-expanded="false" style="width: 100%; min-height: 48px; margin: 0 0 20px; padding: 0 16px; display: flex; align-items: center; gap: 10px; font: inherit; font-weight: 700; color: #165E83; background: #E1EDF4; border: 0; border-radius: 8px"><span aria-hidden="true">▸</span><span>要解決的問題</span></button>
 <h1 style="margin: 0 0 14px; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 24px; line-height: 1.45; color: #0F2540">步驟 2：新增 agent.py</h1>
 <h2 style="margin: 0 0 4px; font-size: 17px">這段在做什麼</h2>
 <p style="margin: 0 0 18px">先讀出舊對話，加上這次的問題，一起送給 Claude。收到回答後才存檔，連線失敗時不會留下半段紀錄。</p>
 
-<button type="button" aria-expanded="false" style="width: 100%; min-height: 56px; font: inherit; font-weight: 700; color: #FFFFFF; background: #1B3A54; border: 0; border-radius: 8px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; cursor: pointer"><span>看程式碼（15 行）</span><span style="font-family: 'IBM Plex Mono', Consolas, monospace; font-weight: 400; font-size: 15px">agent.py</span></button>
-
+<button type="button" aria-expanded="false" style="width: 100%; min-height: 56px; font: inherit; font-weight: 700; color: #FFFFFF; background: #1B3A54; border: 0; border-radius: 8px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; cursor: pointer"><span>看程式碼（16 行）</span><span style="font-family: 'IBM Plex Mono', Consolas, monospace; font-weight: 400; font-size: 14px">agent.py</span></button>
 
 <h2 style="margin: 22px 0 4px; font-size: 17px">做完應該看到什麼</h2>
-<p style="margin: 0 0 18px">my-agent 裡有 memory.py 和 agent.py 兩個新檔案。這一步還不用執行。</p>
+<p style="margin: 0 0 18px">這一步還不用執行。<code>my-agent</code> 裡有 <code>memory.py</code> 和 <code>agent.py</code> 兩個新檔案。</p>
 <p style="margin: 0; padding: 14px 18px; background: #E1EDF4; border-radius: 8px">手機適合先讀懂，動手寫請用電腦。兩邊的進度分開記。</p>
+<p style="margin: 28px 0 0"><button type="button" class="second">完成</button></p>
+<button type="button" aria-expanded="false" style="width: 100%; min-height: 56px; margin-top: 22px; padding: 0 16px; font: inherit; font-weight: 700; text-align: left; color: #165E83; background: #FFFFFF; border: 2px dashed #165E83; border-radius: 8px">我跟丟了</button>
+
+<nav class="more" aria-labelledby="more-title">
+<h2 id="more-title">本關其他內容</h2>
+<ul>
+<li><button type="button"><span>程式在做什麼</span></button></li>
+<li><button type="button"><span>完成檢查</span></button></li>
+<li><button type="button"><span>常見錯誤</span></button></li>
+<li><button type="button"><span>小挑戰</span></button></li>
+</ul>
+</nav>
 </main>
 
 <footer style="display: flex; gap: 12px; padding: 12px 20px 20px; background: #FFFFFF; border-top: 1px solid #C9D5DC">
