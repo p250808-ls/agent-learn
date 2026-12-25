@@ -213,7 +213,7 @@ th { background: var(--c-tint); }
   .page { padding: 20px 20px 120px; }
   .bar-inner { padding: 8px 20px; }
   .bar-brand { display: none; }
-  .side-of, .step-nav, .side-links, .problem { display: none; }
+  .side-of, .step-nav, .side-links { display: none; }
   .side-title { font-size: 20px; margin-bottom: 4px; }
   .layout { gap: 8px; }
   .step-count { display: block; margin: 0 0 8px; color: var(--c-dull); font-size: 15px; }
@@ -226,6 +226,28 @@ th { background: var(--c-tint); }
     background: var(--c-code-head); cursor: pointer;
   }
   .codebox[open] .code-toggle { border-bottom: 1px solid var(--c-code-line); }
+  .code-pre, .md-pre, .md-pre code { font-size: 14px; }
+
+  /* 要解決的問題：步驟 1 直接展開，步驟 2 起收成一行 */
+  .problem { margin-bottom: 20px; padding: 14px 16px; }
+  details.problem { padding: 0 16px; }
+  details.problem[open] { padding-bottom: 14px; }
+  .problem summary { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 700; color: var(--c-blue); cursor: pointer; }
+  .problem summary::before { content: "▸"; content: "▸" / ""; }
+  .problem[open] summary::before { content: "▾"; content: "▾" / ""; }
+
+  /* 本關其他內容：目前所在的項目用底色、粗體和文字三種方式標示 */
+  .more { margin-top: 32px; padding-top: 18px; border-top: 2px dashed var(--c-dot); }
+  .more h2 { margin: 0 0 6px; font-size: 17px; }
+  .more ul { list-style: none; margin: 0; padding: 0; }
+  .more button {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 4px;
+    font: inherit; text-align: left; color: var(--c-blue); background: none; border: 0; border-bottom: 1px solid var(--c-line); cursor: pointer;
+  }
+  .more-name { text-decoration: underline; }
+  .more button[aria-current] { padding: 8px 12px; color: var(--c-ink); background: var(--c-current-bg); border-radius: var(--r-button); }
+  .more button[aria-current] .more-name { font-weight: 700; text-decoration: none; }
+  .more-here { font-size: 15px; color: var(--c-current-text); }
   .lost { padding: 4px 16px; }
   .mobile-bar {
     position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; padding: 12px 20px 20px;

@@ -1,7 +1,8 @@
 // 畫面：關卡頁。只負責顯示和接收操作；進度、比對、找步驟都呼叫 rules/。
 
 import {
-  clampStep, getLevel, levelOutput, loadCourse, restartFile, restartLabel, stepCode, stepEdits,
+  clampStep, getLevel, levelOutput, loadCourse, problemFolded, restartFile, restartLabel, SECTIONS, stepCode,
+  stepEdits,
 } from "../rules/course.js";
 import { diffLines } from "../rules/diff.js";
 import * as P from "../rules/progress.js";
@@ -20,6 +21,8 @@ const app = {
   n: 1,
   step: 1,
   view: "step",
+  problemOpen: false,   // 收成一行的「要解決的問題」有沒有被點開
+  drawnStep: null,      // 畫面上現在是哪一步；換步驟時 problemOpen 重來
   notices: [],
   focus: null,
 };
@@ -103,8 +106,6 @@ function sideNav(level) {
       ),
     );
   });
-  const link = (label, view) =>
-    h("button", { type: "button", class: "side-link", onclick: () => go({ view, focus: "view" }) }, label);
   return h(
     "aside",
     { class: "side" },
@@ -113,11 +114,9 @@ function sideNav(level) {
     h("nav", { "aria-label": T.steps, testid: "step-nav", class: "step-nav" }, h("ol", {}, items)),
     h(
       "nav",
-      { "aria-label": "本關其他內容", class: "side-links" },
-      link(T.explain, "explain"),
-      link(T.checks, "checks"),
-      link(T.errors, "errors"),
-      link(T.challenge, "challenge"),
+      { "aria-label": T.more, class: "side-links" },
+      SECTIONS.map((view) =>
+        h("button", { type: "button", class: "side-link", onclick: () => go({ view, focus: "view" }) }, T[view])),
     ),
   );
 }
@@ -399,10 +398,36 @@ function explainPanel(level) {
 }
 
 // 要解決的問題：可能不只一段（例如第 3 關多一段「白話解釋 Token」），標題放在第一段前面
+// 手機從步驟 2 起收成一行，點了才展開
 function problemBox(level) {
   const parts = blocks(level.problem);
+  if (problemFolded(app.step, MOBILE.matches)) {
+    return h("details", { class: "problem", testid: "problem", open: app.problemOpen },
+      h("summary", {}, T.problemFold), parts);
+  }
   parts[0].prepend(h("strong", {}, T.problem));
-  return h("div", { class: "problem" }, parts);
+  return h("div", { class: "problem", testid: "problem" }, parts);
+}
+
+// ── 手機：頁面最下面的「本關其他內容」 ──
+
+function moreNav() {
+  if (!MOBILE.matches) return null;
+  const row = (view) => {
+    const current = view === app.view;
+    return h("li", {}, h(
+      "button",
+      { type: "button", "aria-current": current ? "page" : null, onclick: () => go({ view, focus: "view" }) },
+      h("span", { class: "more-name", testid: "more-name" }, T[view]),
+      current ? [" ", h("span", { class: "more-here", testid: "more-here" }, T.here)] : null,
+    ));
+  };
+  return h(
+    "nav",
+    { class: "more", testid: "more", "aria-labelledby": "more-title" },
+    h("h2", { id: "more-title" }, T.more),
+    h("ul", {}, SECTIONS.map(row)),
+  );
 }
 
 // ── 手機下方按鈕 ──
@@ -415,7 +440,7 @@ function mobileBar(level) {
   const next = h("button", { type: "button", class: "btn-primary",
     onclick: () => (last ? go({ view: "explain", focus: "view" }) : go({ step: app.step + 1, focus: "step" })) },
   T.readNext);
-  return h("div", { class: "mobile-bar" }, prev, next);
+  return h("div", { class: "mobile-bar", testid: "mobile-bar" }, prev, next);
 }
 
 // ── 整頁 ──
@@ -434,8 +459,18 @@ function notBuilt(root) {
   ]);
 }
 
+// 打勾、切換主題會重畫整頁：重畫前先記住「要解決的問題」現在開著還是收著；換步驟就重來
+function rememberProblem(root) {
+  const box = root.querySelector("details.problem");
+  if (app.drawnStep !== app.step) app.problemOpen = false;
+  else if (box) app.problemOpen = box.open;
+  app.drawnStep = app.step;
+}
+
 function render() {
-  const root = clear(document.getElementById("app"));
+  const root = document.getElementById("app");
+  rememberProblem(root);
+  clear(root);
   const level = getLevel(app.course, app.n);
   if (!level) {
     notBuilt(root);
@@ -465,6 +500,7 @@ function render() {
           app.view === "step" ? problemBox(level) : null,
           notices,
           views[app.view](level),
+          moreNav(),
         ),
       ),
       mobileBar(level),

@@ -23,6 +23,14 @@ export function stepCount(course, n) {
   return level ? level.steps.length : 0;
 }
 
+/** 「本關其他內容」的項目，照這個順序列出；電腦的左欄和手機的頁面最下面用同一份。 */
+export const SECTIONS = ["explain", "checks", "errors", "challenge"];
+
+/** 「要解決的問題」要不要收合：手機只有步驟 1 直接展開，之後收成一行；其他寬度一律展開。 */
+export function problemFolded(step, mobile) {
+  return mobile && step > 1;
+}
+
 /** 這一步顯示的程式碼：依主題取完成版的內容。 */
 export function stepCode(step, theme) {
   return step.code ? step.code[theme] : null;
