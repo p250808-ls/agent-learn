@@ -21,6 +21,7 @@ const app = {
   n: 1,
   step: 1,
   view: "step",
+  problemOpen: false,   // 收成一行的「要解決的問題」有沒有被點開；換步驟就重來
   notices: [],
   focus: null,
 };
@@ -41,6 +42,7 @@ function notify(text) {
 }
 
 function go({ step = app.step, view = "step", focus = null } = {}) {
+  if (step !== app.step) app.problemOpen = false;
   app.step = step;
   app.view = view;
   app.focus = focus;
@@ -400,7 +402,13 @@ function explainPanel(level) {
 function problemBox(level) {
   const parts = blocks(level.problem);
   if (problemFolded(app.step, MOBILE.matches)) {
-    return h("details", { class: "problem", testid: "problem" }, h("summary", {}, T.problemFold), parts);
+    const box = h("details", { class: "problem", testid: "problem", open: app.problemOpen },
+      h("summary", {}, T.problemFold), parts);
+    // 打勾、切換主題會重畫整頁，先記住，重畫後照樣開著
+    box.addEventListener("toggle", () => {
+      app.problemOpen = box.open;
+    });
+    return box;
   }
   parts[0].prepend(h("strong", {}, T.problem));
   return h("div", { class: "problem", testid: "problem" }, parts);
