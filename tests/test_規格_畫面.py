@@ -359,6 +359,7 @@ def _selected(ui):
 
 @then(parsers.re(r"提示「(?P<text>.+)」$"))
 def _notice(ui, text):
+    ui["notice"] = text  # 後面的「這個提示」就是這一則
     notices = ui["page"].locator("[role=status]:visible, [role=alert]:visible").all_inner_texts()
     assert any(text in notice for notice in notices), f"提示裡沒有「{text}」，實際是 {notices}"
 
@@ -561,7 +562,11 @@ def _fold(ui, label):
 
 @then(parsers.re(r"「(?P<label>[^」]+)」是展開的$"))
 def _unfolded(ui, label):
-    box = _problem(ui, label)
+    if label == "我跟丟了":
+        box = ui["page"].get_by_test_id("lost")
+        assert box.locator("summary").inner_text().strip() == label
+    else:
+        box = _problem(ui, label)
     assert box.is_visible(), f"「{label}」沒有顯示"
     # 沒有收合功能（整塊直接顯示），或有收合功能而且是打開的
     assert box.evaluate("el => el.tagName !== 'DETAILS' || el.open")
@@ -718,3 +723,168 @@ def _no_more(ui, label):
     # 同一組連結已經在步驟清單下面（名稱相同），最下面不可以再出現一次
     assert ui["page"].locator(".side-links").get_attribute("aria-label") == label
     assert ui["page"].get_by_test_id("more").count() == 0
+
+
+# ── 重畫頁面後，正在用的東西還在 ──
+
+TURNS = {"橫的": [(812, 375)], "橫的，再轉回直的": [(812, 375), (375, 812)]}
+
+
+def _settle(page):
+    """等畫面跟著新的寬度重畫完（兩個影格），不是等固定的秒數。"""
+    page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+
+
+@when(parsers.re(r"把手機轉成「(?P<turn>.+)」$"))
+def _rotate(ui, turn):
+    for width, height in TURNS[turn]:
+        ui["page"].set_viewport_size({"width": width, "height": height})
+        _settle(ui["page"])
+
+
+@when(parsers.re(r"在比對框輸入「(?P<text>.+)」$"))
+def _type_compare(ui, text):
+    ui["page"].get_by_test_id("compare-input").fill(text)
+
+
+@when(parsers.re(r"重新點開「(?P<label>.+)」$"))
+def _reopen_compare(ui, label):
+    ui["page"].get_by_test_id("lost").locator("summary").click()
+    _click(ui, label)
+
+
+@when(parsers.re(r"點左邊的步驟「(?P<m>\d+)」$"))
+def _click_step(ui, m):
+    ui["page"].locator(f'[data-step-item="{m}"]').click()
+
+
+def _compare_text(ui):
+    """比對框裡的字；找不到比對框時是空的清單，算比對沒過，不是報錯。"""
+    return ui["page"].locator('[data-testid="compare-input"]:visible').evaluate_all("els => els.map(e => e.value)")
+
+
+@then(parsers.re(r"比對框裡是「(?P<text>.+)」$"))
+def _compare_is(ui, text):
+    assert _compare_text(ui) == [text]
+
+
+@then(parsers.re(r"比對框裡有「(?P<count>\d+)」個字$"))
+def _compare_count(ui, count):
+    assert [str(len(text)) for text in _compare_text(ui)] == [count]
+
+
+@then(parsers.re(r"看得到的提示依序是「(?P<titles>.+)」$"))
+def _hints_shown(ui, titles):
+    shown = ui["page"].locator('[data-testid="hint-body"]:visible h3').all_inner_texts()
+    assert "、".join(title.strip() for title in shown) == titles
+
+
+# ── 完成檢查的提醒 ──
+
+@when(parsers.re(r"取消勾選「(?P<count>\d+)」項$"))
+def _uncheck_some(ui, count):
+    boxes = ui["page"].get_by_test_id("checks").get_by_role("checkbox", checked=True)
+    for _ in range(int(count)):
+        boxes.last.uncheck()
+
+
+@then(parsers.re(r"完成檢查的提醒剩下「(?P<count>\d+)」則$"))
+def _reminders(ui, count):
+    assert ui["page"].get_by_test_id("checks").is_visible(), "現在不在完成檢查這一頁"
+    assert str(ui["page"].locator('[data-testid="notices"] p:visible').count()) == count
+
+
+@then(parsers.re(r"「(?P<label>[^」]+)」按鈕沒有被突出顯示$"))
+def _no_emphasis(ui, label):
+    button = ui["page"].get_by_test_id("next-level")
+    assert button.inner_text().strip() == label
+    assert button.get_attribute("data-emphasis") == "false"
+
+
+# ── 按下按鈕後，提示在看得到的地方 ──
+
+DEVICES = {"手機，拿直的": (375, 812, True), "手機，拿橫的": (812, 375, True),
+           "電腦": (1280, 800, False), "電腦，視窗縮窄": (700, 900, False)}
+# 手機下方有固定按鈕，被它蓋住也算看不到
+VISIBLE_END = """const bar = document.querySelector('[data-testid="mobile-bar"]');
+  const end = bar ? bar.getBoundingClientRect().top : innerHeight;"""
+
+
+@given(parsers.re(r"用「(?P<device>.+)」打開網站$"))
+def _device(ui, device):
+    width, height, touch = DEVICES[device]
+    ui["page"].set_viewport_size({"width": width, "height": height})
+    if touch:  # 讓瀏覽器知道主要是用手指操作
+        session = ui["page"].context.new_cdp_session(ui["page"])
+        session.send("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
+    assert ui["page"].evaluate("matchMedia('(pointer: coarse)').matches") is touch, f"沒有成功模擬「{device}」"
+
+
+@when("展開程式碼")
+def _open_code(ui):
+    if not ui["page"].get_by_test_id("code").evaluate("el => el.open"):
+        ui["page"].get_by_test_id("code-toggle").click()
+
+
+@when(parsers.re(r"把「(?P<label>.+)」捲到畫面「(?P<place>上面|中間|下面)」再按下去$"))
+def _press_at(ui, label, place):
+    button = ui["page"].get_by_role("button", name=label, exact=True).or_(
+        ui["page"].get_by_role("link", name=label, exact=True)).first
+    button.evaluate("(el, place) => { const box = el.getBoundingClientRect(); " + VISIBLE_END + """
+        const top = { 上面: 20, 中間: (end - box.height) / 2, 下面: end - box.height - 20 }[place];
+        window.scrollBy({ top: box.top - top, behavior: 'instant' }); }""", place)
+    button.click()
+
+
+@then(parsers.re(r"這個提示的位置是「(?P<where>.+)」$"))
+def _notice_where(ui, where):
+    page = ui["page"]
+    # 等捲動停下來（連續 5 個影格位置都一樣）再量
+    page.evaluate("""new Promise(done => { let last = null, same = 0; const look = () => {
+        same = window.scrollY === last ? same + 1 : 0; last = window.scrollY;
+        if (same >= 5) done(); else requestAnimationFrame(look); }; look(); })""")
+    notice = page.locator('[role="status"]:visible p').filter(has_text=ui["notice"])
+    assert notice.count() == 1, f"「{ui['notice']}」應該剛好出現一次"
+    assert notice.evaluate("el => { const box = el.getBoundingClientRect(); " + VISIBLE_END + """
+        if (box.top < 0) return '有一部分在畫面上方外面';
+        return box.bottom > end ? '有一部分被蓋住或在畫面下方外面' : '整個在畫面內'; }""") == where
+
+
+@then(parsers.re(r"提示裡沒有「(?P<text>.+)」$"))
+def _notice_without(ui, text):
+    notices = ui["page"].locator("[role=status]:visible, [role=alert]:visible").all_inner_texts()
+    assert any(ui["notice"] in notice for notice in notices), "提示不見了，等於沒檢查到"
+    assert not any(text in notice for notice in notices), f"提示裡有「{text}」：{notices}"
+
+
+# ── 用鍵盤操作 ──
+
+CODE_ITEMS = {"看程式碼": "code-toggle", "程式碼": "code-text", "複製": "copy"}
+
+
+@when(parsers.re(r"用 Tab 移到程式碼框的「(?P<item>.+)」$"))
+def _tab_to_code(ui, item):
+    page = ui["page"]
+    reached = "id => document.activeElement.dataset.testid === id"
+    for _ in range(60):
+        page.keyboard.press("Tab")
+        if page.evaluate(reached, CODE_ITEMS[item]):
+            break
+    assert page.evaluate(reached, CODE_ITEMS[item]), f"用 Tab 找不到「{item}」"
+
+
+@then(parsers.re(r"黃色外框看得到「(?P<count>\d+)」邊$"))
+def _ring_sides(ui, count):
+    # 外框的四邊各自和外層的可見範圍比：超出去的那一邊會被切掉，看不到
+    sides = ui["page"].evaluate("""() => {
+        const el = document.activeElement, css = getComputedStyle(el), box = el.getBoundingClientRect();
+        if (css.outlineStyle === 'none' || css.outlineColor !== 'rgb(242, 169, 0)') return 0;
+        const out = parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth);
+        const ring = [box.left - out, box.top - out, -box.right - out, -box.bottom - out], seen = [1, 1, 1, 1];
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          if (getComputedStyle(p).overflowX === 'visible') continue;
+          const edge = p.getBoundingClientRect();
+          [edge.left, edge.top, -edge.right, -edge.bottom].forEach((v, i) => { if (ring[i] < v - 0.5) seen[i] = 0; });
+        }
+        return seen.reduce((a, b) => a + b); }""")
+    assert str(sides) == count

@@ -57,6 +57,7 @@ export const T = {
   replaceWith: "換成",
   copied: "已複製",
   copyFailed: "無法自動複製，已選取整段程式碼，請按 Ctrl+C 複製。",
+  copyFailedTouch: "無法自動複製。請長按程式碼，把前後的標記拉到整段，再按「拷貝」或「複製」。",
   mobileTip: "手機適合先讀懂，動手寫請用電腦。兩邊的進度分開記。",
   mobileNoSync: "已打勾。進度只存在這台裝置，電腦上不會同步。",
 

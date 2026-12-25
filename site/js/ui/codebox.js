@@ -1,7 +1,7 @@
 // 元件：程式碼框（檔案路徑、改法、複製按鈕）與指令框。
 
 import { T } from "../text.js";
-import { h } from "./dom.js";
+import { h, MOBILE, noticeSlot, showNear, TOUCH } from "./dom.js";
 
 const COPIED_MS = 2000;
 
@@ -13,7 +13,14 @@ function selectAll(pre) {
   selection.addRange(range);
 }
 
-function copyButton(pre, notify) {
+// 手機的提示放在按鈕下面，不然會在畫面外；電腦照舊放在內容上方
+function copyFailed(notify, slot) {
+  const text = TOUCH.matches ? T.copyFailedTouch : T.copyFailed;
+  if (TOUCH.matches || MOBILE.matches) showNear(slot, text);
+  else notify(text);
+}
+
+function copyButton(pre, notify, slot) {
   const button = h("button", { type: "button", class: "btn-copy", testid: "copy" }, T.copy);
   button.addEventListener("click", async () => {
     try {
@@ -24,7 +31,7 @@ function copyButton(pre, notify) {
       }, COPIED_MS);
     } catch {
       selectAll(pre);
-      notify(T.copyFailed);
+      copyFailed(notify, slot);
     }
   });
   return button;
@@ -37,6 +44,7 @@ export function lineCount(code) {
 /** 程式碼框。手機先收合（open = false），電腦展開。 */
 export function codeBox({ code, file, change, open, notify }) {
   const pre = h("pre", { class: "code-pre", tabindex: "0", testid: "code-text" }, code.replace(/\n+$/, ""));
+  const slot = noticeSlot();
   return h(
     "details",
     { class: "codebox", testid: "code", open },
@@ -46,8 +54,9 @@ export function codeBox({ code, file, change, open, notify }) {
       { class: "code-head", testid: "code-head" },
       h("span", { class: "code-file" }, file),
       h("span", { class: "code-change" }, change),
-      copyButton(pre, notify),
+      copyButton(pre, notify, slot),
     ),
+    slot,
     pre,
   );
 }
@@ -55,6 +64,7 @@ export function codeBox({ code, file, change, open, notify }) {
 /** 「只改這幾行」，一處一個框：上面是要找的內容，下面是換上去的內容；複製按鈕只複製要換上去的。 */
 export function editBox({ step, old, code, place, total, open, notify }) {
   const pre = h("pre", { class: "code-pre", tabindex: "0", testid: "code-text" }, code);
+  const slot = noticeSlot();
   return h(
     "details",
     { class: "codebox", testid: "code", open },
@@ -64,8 +74,9 @@ export function editBox({ step, old, code, place, total, open, notify }) {
       { class: "code-head", testid: "code-head" },
       h("span", { class: "code-file" }, step.file),
       h("span", { class: "code-change" }, step.change),
-      copyButton(pre, notify),
+      copyButton(pre, notify, slot),
     ),
+    slot,
     h("p", { class: "code-label" }, T.findLines(lineCount(old), place, total)),
     h("pre", { class: "code-pre code-old", tabindex: "0", testid: "code-old" }, old),
     h("p", { class: "code-label" }, T.replaceWith),
@@ -76,10 +87,12 @@ export function editBox({ step, old, code, place, total, open, notify }) {
 /** 指令框（PowerShell）：一律展開，指令短，手機也看得到。 */
 export function commandBox({ command, notify }) {
   const pre = h("pre", { class: "code-pre", tabindex: "0", testid: "command-text" }, command);
+  const slot = noticeSlot();
   return h(
     "div",
     { class: "codebox" },
-    h("div", { class: "code-head" }, h("span", { class: "code-file" }, T.command), copyButton(pre, notify)),
+    h("div", { class: "code-head" }, h("span", { class: "code-file" }, T.command), copyButton(pre, notify, slot)),
+    slot,
     pre,
   );
 }
