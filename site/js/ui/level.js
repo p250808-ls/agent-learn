@@ -21,7 +21,8 @@ const app = {
   n: 1,
   step: 1,
   view: "step",
-  problemOpen: false,   // 收成一行的「要解決的問題」有沒有被點開；換步驟就重來
+  problemOpen: false,   // 收成一行的「要解決的問題」有沒有被點開
+  drawnStep: null,      // 畫面上現在是哪一步；換步驟時 problemOpen 重來
   notices: [],
   focus: null,
 };
@@ -42,7 +43,6 @@ function notify(text) {
 }
 
 function go({ step = app.step, view = "step", focus = null } = {}) {
-  if (step !== app.step) app.problemOpen = false;
   app.step = step;
   app.view = view;
   app.focus = focus;
@@ -402,13 +402,8 @@ function explainPanel(level) {
 function problemBox(level) {
   const parts = blocks(level.problem);
   if (problemFolded(app.step, MOBILE.matches)) {
-    const box = h("details", { class: "problem", testid: "problem", open: app.problemOpen },
+    return h("details", { class: "problem", testid: "problem", open: app.problemOpen },
       h("summary", {}, T.problemFold), parts);
-    // 打勾、切換主題會重畫整頁，先記住，重畫後照樣開著
-    box.addEventListener("toggle", () => {
-      app.problemOpen = box.open;
-    });
-    return box;
   }
   parts[0].prepend(h("strong", {}, T.problem));
   return h("div", { class: "problem", testid: "problem" }, parts);
@@ -464,8 +459,18 @@ function notBuilt(root) {
   ]);
 }
 
+// 打勾、切換主題會重畫整頁：重畫前先記住「要解決的問題」現在開著還是收著；換步驟就重來
+function rememberProblem(root) {
+  const box = root.querySelector("details.problem");
+  if (app.drawnStep !== app.step) app.problemOpen = false;
+  else if (box) app.problemOpen = box.open;
+  app.drawnStep = app.step;
+}
+
 function render() {
-  const root = clear(document.getElementById("app"));
+  const root = document.getElementById("app");
+  rememberProblem(root);
+  clear(root);
   const level = getLevel(app.course, app.n);
   if (!level) {
     notBuilt(root);
