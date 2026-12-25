@@ -552,6 +552,13 @@ def _unfold(ui, label):
     _problem(ui, label).locator("summary").click()
 
 
+@when(parsers.re(r"收起「(?P<label>.+)」$"))
+def _fold(ui, label):
+    box = _problem(ui, label)
+    assert box.evaluate("el => el.open"), f"「{label}」本來就沒有打開，沒辦法收起"
+    box.locator("summary").click()
+
+
 @then(parsers.re(r"「(?P<label>[^」]+)」是展開的$"))
 def _unfolded(ui, label):
     box = _problem(ui, label)
