@@ -62,6 +62,11 @@
 3. 把審查員的報告原文給使用者看，不要只給摘要。🟡 建議不擋，由使用者決定要不要做。
 4. 不同意審查員的意見時，寫出理由，由使用者決定；不可以自己跳過 🔴。
 5. 不可以自己修改 `reviewer.md` 讓審查變鬆。審查通過不等於同意合併，合併由使用者決定。
+6. 這次有改到網站畫面時，再呼叫 `design-reviewer` 子代理（`.claude/agents/design-reviewer.md`）。
+   先準備好它要的截圖，放在專案以外的暫存資料夾。
+   🔴 修好後再審一次，最多 2 輪；還有 🔴 就停下來問使用者。
+   原本就有的差異列為待辦，不擋這次的 PR。報告原文和它挑的圖都要給使用者看。
+   不可以自己修改 `design-reviewer.md` 讓審查變鬆。
 
 ## 指令
 
@@ -91,4 +96,5 @@ uv run --no-project python tools/report.py report.json --junit report.xml \
   `verify.py`：檢查所有完成版。改了練習程式要重跑 `verify.py`，並同步更新教材的預期輸出。
 - `docs/`：網站規格、UX 設計、逐關教材與範例訊息
 - `.claude/agents/reviewer.md`：審查員，開 PR 前檢查這次的改動，並用白話說明模組
+- `.claude/agents/design-reviewer.md`：畫面審查員，有改到畫面時，拿截圖和定案圖比對
 - `tools/report.py`：中文報表；`tools/spec_mutation.py`：規格變異測試；`.github/workflows/ci.yml`：自動關卡
