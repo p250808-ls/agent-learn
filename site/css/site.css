@@ -15,6 +15,10 @@ code { font-family: var(--f-mono); font-size: 0.92em; background: var(--c-tint);
   outline: 3px solid var(--c-focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--c-navy);
 }
 h2[tabindex="-1"]:focus { outline: none; }
+/* 程式碼框會切掉超出範圍的東西，所以裡面的外框往內畫，四邊才都看得到 */
+.codebox .code-toggle:focus-visible, .codebox .code-pre:focus-visible {
+  outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--c-navy);
+}
 
 /* ── 按鈕 ── */
 .btn-primary, .btn-secondary {
@@ -35,6 +39,10 @@ h2[tabindex="-1"]:focus { outline: none; }
   margin: 0 0 16px; padding: 14px 18px; background: var(--c-tint); border-radius: var(--r-card);
 }
 .notices { margin-bottom: 8px; }
+/* 放在按鈕下面的提示；scroll-margin 讓它捲到畫面內時，不會被手機下方的按鈕蓋住 */
+.notices-near { margin: 14px 0 0; color: var(--c-ink); scroll-margin: 16px 0; }
+.notices-near p { margin: 0; }
+.codebox .notices-near { margin: 0; padding: 12px; }
 .noscript { padding: 24px; }
 
 /* ── 首頁 ── */
@@ -253,6 +261,7 @@ th { background: var(--c-tint); }
     position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; padding: 12px 20px 20px;
     background: var(--c-white); border-top: 1px solid #C9D5DC;
   }
+  .notices-near { scroll-margin-bottom: 104px; }
   .mobile-bar .btn-secondary { flex: 1; padding: 0 8px; }
   .mobile-bar .btn-primary { flex: 2; padding: 0 8px; }
   .hero { gap: 32px; }

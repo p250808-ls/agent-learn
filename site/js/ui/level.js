@@ -6,13 +6,12 @@ import {
 } from "../rules/course.js";
 import { diffLines } from "../rules/diff.js";
 import * as P from "../rules/progress.js";
+import { keepWork, NO_WORK } from "../rules/work.js";
 import { loadState, saveState } from "../store.js";
 import { MAP, T } from "../text.js";
 import { codeBox, editBox, commandBox } from "./codebox.js";
-import { append, clear, h, scrollBehavior } from "./dom.js";
+import { append, clear, h, MOBILE, noticeSlot, scrollBehavior, showNear } from "./dom.js";
 import { blocks, inline } from "./md.js";
-
-const MOBILE = window.matchMedia("(max-width: 599px)");
 
 const app = {
   course: null,
@@ -23,6 +22,7 @@ const app = {
   view: "step",
   problemOpen: false,   // 收成一行的「要解決的問題」有沒有被點開
   drawnStep: null,      // 畫面上現在是哪一步；換步驟時 problemOpen 重來
+  work: NO_WORK,        // 「我跟丟了」和小挑戰做到一半的東西；留不留由 rules/work.js 決定
   notices: [],
   focus: null,
 };
@@ -39,7 +39,9 @@ function save(next) {
 function notify(text) {
   const region = document.querySelector('[data-testid="notices"]');
   region.hidden = false;
-  region.append(h("p", {}, text));
+  const line = h("p", {}, text);
+  region.append(line);
+  return line;
 }
 
 function go({ step = app.step, view = "step", focus = null } = {}) {
@@ -130,7 +132,7 @@ function stepActions(level, step, done) {
     const toggle = done
       ? h("button", { type: "button", class: "btn-secondary", onclick: () => mark(step, false) }, T.undo)
       : h("button", { type: "button", class: "btn-secondary", onclick: () => mark(step, true, true) }, T.markDone);
-    return h("div", { class: "actions" }, toggle);
+    return [h("div", { class: "actions" }, toggle), noticeSlot()];
   }
   const primary = h(
     "button",
@@ -155,12 +157,11 @@ function stepActions(level, step, done) {
 
 function mark(step, done, mobileNotice = false) {
   let next = P.setDone(app.state, theme(), app.n, step.number, done);
-  if (mobileNotice && !next.mobileNoticeShown) {
-    next = { ...next, mobileNoticeShown: true };
-    app.notices.push(T.mobileNoSync);
-  }
+  const explain = mobileNotice && !next.mobileNoticeShown;
+  if (explain) next = { ...next, mobileNoticeShown: true };
   save(next);
   render();
+  if (explain) showNear(document.querySelector(".actions + .notices-near"), T.mobileNoSync);
 }
 
 function stepPanel(level) {
@@ -202,15 +203,20 @@ function lostBox(level, step, code) {
 
   const showCompare = () => {
     clear(area);
+    app.work = { ...app.work, area: "compare" };
     if (code === null) {
       append(area, [h("p", { role: "status" }, T.compareNone)]);
       return;
     }
     const input = h("textarea", { id: "compare-input", testid: "compare-input", rows: "10", spellcheck: "false" });
+    input.value = app.work.text;
+    input.addEventListener("input", () => {
+      app.work = { ...app.work, text: input.value };
+    });
     const result = h("div", { testid: "compare-result", class: "compare-result" });
-    const run = () => {
+    const showResult = (text) => {
       clear(result);
-      const diff = diffLines(input.value, code);
+      const diff = diffLines(text, code);
       if (diff.length === 0) {
         append(result, [h("p", { role: "status" }, T.compareSame)]);
         return;
@@ -234,6 +240,10 @@ function lostBox(level, step, code) {
         ),
       ]);
     };
+    const run = () => {
+      app.work = { ...app.work, compared: input.value };
+      showResult(input.value);
+    };
     append(area, [
       h("p", { role: "status", class: "warn" }, T.compareWarn),
       h("label", { for: "compare-input" }, T.compareLabel),
@@ -241,11 +251,17 @@ function lostBox(level, step, code) {
       h("button", { type: "button", class: "btn-secondary", onclick: run }, T.compareButton),
       result,
     ]);
-    input.focus();
+    if (app.work.compared !== null) showResult(app.work.compared);
+  };
+
+  const openCompare = () => {
+    showCompare();
+    area.querySelector("textarea")?.focus();
   };
 
   const restart = () => {
     clear(area);
+    app.work = { ...app.work, area: "restart" };
     if (app.n === 1) {
       append(area, [
         h("p", { role: "status" }, T.redoWarn),
@@ -260,15 +276,17 @@ function lostBox(level, step, code) {
     ]);
   };
 
+  if (app.work.area === "compare") showCompare();
+  if (app.work.area === "restart") restart();
   return h(
     "details",
-    { class: "lost", testid: "lost" },
+    { class: "lost", testid: "lost", open: app.work.open },
     h("summary", {}, T.lost),
     h("p", {}, T.lostIntro),
     h(
       "ol",
       { class: "lost-options" },
-      h("li", {}, option(T.compare, showCompare)),
+      h("li", {}, option(T.compare, openCompare)),
       h("li", {}, option(T.lookErrors, () => go({ view: "errors", focus: "view" }))),
       h("li", {}, option(restartLabel(level, T.restart), restart)),
     ),
@@ -286,7 +304,7 @@ function checksPanel(level) {
   const total = level.checks.length;
   const ticked = P.checked(app.state, theme(), app.n);
   const left = () => P.checksLeft(app.state, theme(), app.n, total);
-  let warned = false;
+  let warned = null;   // 按過「下一關」後出現的提醒；之後跟著勾選更新
   const next = h(
     "a",
     { href: `level.html?n=${app.n + 1}`, class: "btn-primary", testid: "next-level", "data-emphasis": String(left() === 0) },
@@ -295,8 +313,7 @@ function checksPanel(level) {
   next.addEventListener("click", (event) => {
     if (left() > 0 && !warned) {
       event.preventDefault();
-      warned = true;
-      notify(T.checksLeft(left(), app.n + 1));
+      warned = notify(T.checksLeft(left(), app.n + 1));
     }
   });
   const items = level.checks.map((text, i) => {
@@ -305,6 +322,12 @@ function checksPanel(level) {
     box.addEventListener("change", () => {
       save(P.setChecked(app.state, theme(), app.n, i, box.checked));
       next.dataset.emphasis = String(left() === 0);
+      if (warned) {
+        warned.textContent = T.checksLeft(left(), app.n + 1);
+        warned.hidden = left() === 0;
+        const region = warned.parentElement;
+        region.hidden = [...region.children].every((line) => line.hidden);
+      }
     });
     return h("li", {}, box, h("label", { for: id }, inline(text)));
   });
@@ -354,22 +377,30 @@ function challengePanel(level) {
   const controls = h("div", { class: "actions" });
   const show = (count) => {
     shown = Math.max(shown, count);
+    app.work = { ...app.work, hints: shown };
     clear(list);
     level.hints.slice(0, shown).forEach((hint) =>
-      list.append(h("section", { class: "hint", testid: "hint-body" }, h("h3", {}, hint.title), blocks(hint.body))),
+      list.append(h("section", { class: "hint", testid: "hint-body" },
+        h("h3", { tabindex: "-1" }, hint.title), blocks(hint.body))),
     );
     clear(controls);
     if (shown < level.hints.length - 1) {
-      controls.append(h("button", { type: "button", class: "btn-secondary", onclick: () => show(shown + 1) },
+      controls.append(h("button", { type: "button", class: "btn-secondary", onclick: () => reveal(shown + 1) },
         T.showLayer(level.hints[shown].title)));
     }
     if (shown < level.hints.length) {
-      controls.append(h("button", { type: "button", class: "btn-secondary", onclick: () => show(level.hints.length) },
+      controls.append(h("button", { type: "button", class: "btn-secondary", onclick: () => reveal(level.hints.length) },
         T.showAnswer));
     }
     controls.append(backButton());
   };
-  show(0);
+  // 按下去的按鈕會消失，所以焦點移到新出現的第一則提示
+  const reveal = (count) => {
+    const first = shown;
+    show(count);
+    list.children[first].querySelector("h3").focus();
+  };
+  show(app.work.hints);
   return h(
     "section",
     { class: "view-panel", testid: "challenge", "aria-labelledby": "view-title" },
@@ -467,9 +498,17 @@ function rememberProblem(root) {
   app.drawnStep = app.step;
 }
 
+// 重畫前先記住「我跟丟了」開著還是收著；做到一半的東西要不要留，由規則決定
+function rememberWork(root) {
+  const box = root.querySelector("details.lost");
+  if (box) app.work = { ...app.work, open: box.open };
+  app.work = keepWork(app.work, app.step, theme());
+}
+
 function render() {
   const root = document.getElementById("app");
   rememberProblem(root);
+  rememberWork(root);
   clear(root);
   const level = getLevel(app.course, app.n);
   if (!level) {
