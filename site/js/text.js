@@ -47,7 +47,10 @@ export const T = {
   showCode: (lines) => `看程式碼（${lines} 行）`,
   command: "PowerShell 指令",
   copy: "複製",
-  findLine: "找到這一行",
+  findLines: (lines, place, total) => {
+    const label = lines === 1 ? "找到這一行" : `找到這 ${lines} 行`;
+    return total === 1 ? label : `第 ${place} 處：${label}`;
+  },
   replaceWith: "換成",
   copied: "已複製",
   copyFailed: "無法自動複製，已選取整段程式碼，請按 Ctrl+C 複製。",

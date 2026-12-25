@@ -5,8 +5,9 @@
 from pathlib import Path
 
 import pytest
+from edit_check import assert_found_once, assert_same_after_edits
 
-from app.content import THEMES, Course, _below, _output, load_course, pack_files, plain, restart_files
+from app.content import THEMES, Course, _below, _edits, _output, _step, load_course, pack_files, plain, restart_files
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -131,19 +132,136 @@ def test_轉成網站用的資料(course):
 def test_只改這幾行_保留程式碼原本的縮排(course):
     # 換上去的程式碼少了縮排，Python 會執行失敗
     step = course.level(5).step(2)
-    assert step.old == '        print("助手：", reply(question))'
+    old = '        print("助手：", reply(question))'
     new = '        print("助手：", end="")\n        reply(question)  # call_model 會邊收邊印'
-    assert step.new == {"電商": new, "軟體公司": new}   # 教材只寫一份時，兩個主題共用
-    # 給網站的資料：原本的欄位都在，再多這兩欄
+    # 剛好一處；教材只寫一份時，兩個主題共用
+    assert step.edits == [{"old": old, "new": {"電商": new, "軟體公司": new}}]
+    # 給網站的資料：原本的欄位都在，再多這一欄
     assert step.to_dict() == {"number": 2, "intro": step.intro, "name": "改 main.py 的一行", "what": step.what,
                               "see": step.see, "file": "my-agent/main.py", "change": "只改這幾行", "command": None,
-                              "old": step.old, "new": step.new}
+                              "edits": step.edits}
 
 
 def test_不是只改幾行的步驟_沒有要找和換成的內容(course):
     step = course.level(5).step(1)
-    assert step.old is None and step.new is None
-    assert "old" not in step.to_dict() and "new" not in step.to_dict()
+    assert step.edits == []
+    assert "edits" not in step.to_dict()
+
+
+# 假教材：一步要改兩處，第 2 處兩個主題不同
+TWO_PLACES = """修改 `main.py` 兩個地方：
+
+   第 1 處，找到這一行：
+
+   ```python
+   from agent import old
+   ```
+
+   換成：
+
+   ```python
+   from agent import new
+   ```
+
+   第 2 處，找到這 2 行：
+
+   ```python
+       print("開始")
+       old()
+   ```
+
+   換成（依主題選一份）：
+
+   **軟體公司**
+
+   ```python
+       new("服務")
+   ```
+
+   **電商**
+
+   ```python
+       new("商品")
+   ```
+
+   <!-- 步驟名稱：改兩個地方 -->
+
+   **這段在做什麼：** 換成新的函式。
+
+   **做完應該看到什麼：** 存檔就好。
+"""
+BEFORE = '"""第 1 關"""\nfrom agent import old\n\nif True:\n    print("開始")\n    old()\n'
+AFTER = '"""第 2 關"""\nfrom agent import new\n\nif True:\n    new("商品")\n'
+
+
+def test_一步要改兩處_每一處都對到自己的內容():
+    step = _step(3, TWO_PLACES)
+    assert (step.file, step.change) == ("my-agent/main.py", "只改這幾行")
+    first = "from agent import new"
+    assert step.edits == [
+        {"old": "from agent import old", "new": {"電商": first, "軟體公司": first}},
+        {"old": '    print("開始")\n    old()', "new": {"電商": '    new("商品")', "軟體公司": '    new("服務")'}},
+    ]
+
+
+def test_教材第一個字就是找到這一行_也讀得到():
+    body = "找到這一行：\n\n```python\na\n```\n\n換成：\n\n```python\nb\n```\n"
+    assert _edits(body) == [{"old": "a", "new": {"電商": "b", "軟體公司": "b"}}]
+
+
+def test_改完比對_兩處都寫對就通過_第一行的說明可以不同():
+    edits = _step(3, TWO_PLACES).edits
+    assert_same_after_edits(BEFORE, AFTER, edits, "電商")
+    assert_same_after_edits(BEFORE, AFTER.replace("商品", "服務"), edits, "軟體公司")
+
+
+@pytest.mark.parametrize("missing", ["第 1 處", "第 2 處"])
+def test_改完比對_教材少寫一處會變紅(missing):
+    # 假教材真的少寫一處：從「第 N 處」刪到下一處（或步驟名稱）之前
+    start = TWO_PLACES.index(missing)
+    end = TWO_PLACES.index("第 2 處" if missing == "第 1 處" else "<!--")
+    edits = _step(3, TWO_PLACES[:start] + TWO_PLACES[end:]).edits
+    assert len(edits) == 1
+    with pytest.raises(AssertionError, match="改完和完成版不同"):
+        assert_same_after_edits(BEFORE, AFTER, edits, "電商")
+
+
+def test_改完比對_換上去的少了縮排會變紅():
+    edits = _step(3, TWO_PLACES.replace('       new("商品")', '   new("商品")')).edits
+    with pytest.raises(AssertionError, match="改完和完成版不同"):
+        assert_same_after_edits(BEFORE, AFTER, edits, "電商")
+
+
+def test_改完比對_第一行是程式碼時不可以不同():
+    edits = _step(3, TWO_PLACES).edits
+    before, after = BEFORE.replace('"""第 1 關"""', "import a"), AFTER.replace('"""第 2 關"""', "import b")
+    with pytest.raises(AssertionError, match="改完和完成版不同"):
+        assert_same_after_edits(before, after, edits, "電商")
+
+
+@pytest.mark.parametrize("before", [BEFORE.replace("from agent import old\n", ""),
+                                    BEFORE.replace("\n\n", "\nfrom agent import old\n\n")])
+def test_改完比對_要找的內容不是剛好一處會變紅(before):
+    with pytest.raises(AssertionError, match="應該剛好 1 次"):
+        assert_same_after_edits(before, AFTER, _step(3, TWO_PLACES).edits, "電商")
+
+
+def test_要找的內容_兩種數法都剛好一次才通過():
+    assert assert_found_once("a\nold()\nb\n", "old()") == 1   # 從第 0 行算起
+
+
+@pytest.mark.parametrize(("text", "kind"), [
+    ("old()\nx = old()\n", "文字片段"),    # 剛好也是另一行的結尾：完整的行只有 1 次，文字片段有 2 次
+    ("x = old()\n", "完整的行"),           # 只是某一行的後半段：文字片段有 1 次，完整的行是 0 次
+])
+def test_要找的內容_只有一種數法剛好一次會變紅(text, kind):
+    with pytest.raises(AssertionError, match=f"{kind}.*應該剛好 1 次"):
+        assert_found_once(text, "old()")
+
+
+def test_改完比對_沒有任何一處要改會變紅():
+    with pytest.raises(AssertionError, match="什麼都沒比對"):
+        assert_same_after_edits(BEFORE, BEFORE, [], "電商")
 
 
 def test_去掉_markdown_記號():

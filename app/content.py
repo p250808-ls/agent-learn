@@ -49,8 +49,7 @@ class Step:
     file: str | None = None
     change: str | None = None
     command: str | None = None
-    old: str | None = None
-    new: dict[str, str] | None = None   # 主題 → 換上去的內容
+    edits: list[dict] = field(default_factory=list)   # 只改這幾行：每一處的 old（要找的）和 new（主題 → 換上去的）
 
     def plain(self, part: str) -> str:
         return plain(getattr(self, part))
@@ -61,8 +60,8 @@ class Step:
     def to_dict(self) -> dict:
         data = {"number": self.number, "intro": self.intro, "name": self.name, "what": self.what, "see": self.see,
                 "file": self.file, "change": self.change, "command": self.command}
-        if self.new:   # 只有「只改這幾行」的步驟才有
-            data |= {"old": self.old, "new": self.new}
+        if self.edits:   # 只有「只改這幾行」的步驟才有
+            data["edits"] = self.edits
         return data
 
 
@@ -78,6 +77,18 @@ def _label(before: str) -> str | None:
     return found and found.group(1)
 
 
+def _edits(body: str) -> list[dict]:
+    """「只改這幾行」的每一處：「找到這……」下面是要找的，後面到下一處之前是換上去的。"""
+    found, end = [], 0
+    for fence in FENCE.finditer(body):
+        before, end = body[end:fence.start()], fence.end()
+        if "找到這" in before:
+            found.append((_code(fence), {}))
+        else:
+            found[-1][1][_label(before)] = _code(fence)
+    return [{"old": old, "new": {theme: codes.get(theme) or codes[None] for theme in THEMES}} for old, codes in found]
+
+
 def _step(number: int, body: str) -> Step:
     intro = body.partition("\n")[0]
     fence = FENCE.search(body)
@@ -85,12 +96,9 @@ def _step(number: int, body: str) -> Step:
     if fence and fence.group(1) == "python":
         step.file = "my-agent/" + FILE.findall(intro)[-1]
         step.change = "整份換掉" if "全部換成" in intro else "新檔案"
-        if "找到這一行" in intro:
+        if "找到這" in body[:fence.start()]:
             step.change = "只改這幾行"
-            old, *new = FENCE.finditer(body)
-            step.old = _code(old)
-            codes = {_label(body[:m.start()]): _code(m) for m in new}
-            step.new = {theme: codes.get(theme) or codes[None] for theme in THEMES}
+            step.edits = _edits(body)
     elif fence:
         step.command = _dedent(fence.group(2))
     return step
