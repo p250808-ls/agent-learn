@@ -18,10 +18,12 @@
   判斷規則和守門員（.claude/hooks/guard.py）一模一樣
 - --spec-mutation：tools/spec_mutation.py 產生的結果（故意改掉規格裡的預期值，看測試會不會變紅）。
   有值改掉以後測試照樣通過、或結果檔不在（沒跑完），都不能合併；
-  沒被檢查的「那麼」句和句型固定的字只列出來（數字分開寫），不擋合併
+  沒被檢查的「那麼」句、跑太久的值和句型固定的字只列出來（數字分開寫），不擋合併
 - --base：這次修改是跟哪個版本比（git 的版本代號）。有給的話，報表會比對改到的步驟檔：
   新增的句型列出來；改掉或刪掉已經存在的句型（包括它用到的共用程式被改了）特別標出來，
   並列出用到這個句型的規格句子。兩種都只標出來，不會擋下合併
+
+錯誤訊息都先經過 clean_error.py：拿掉電腦上的資料夾位置、遮住金鑰，才寫進報表。
 
 結果印在畫面上；在 GitHub Actions 裡會另外寫進該次執行的摘要頁。
 """
@@ -36,6 +38,10 @@ import sys
 import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from clean_error import one_line
+
+PAGE_LOG = "［網頁紀錄］"  # 畫面測試失敗時留下的紀錄，每一行都用這個開頭（見測試的 conftest.py）
 
 # ---- 哪些檔案是規格或關卡：和守門員（.claude/hooks/guard.py）一模一樣，路徑先轉小寫、反斜線換成 / ----
 # 本專案另外保護：docs/UX設計.md、docs/網站規格.md、docs/ux/ 底下所有檔案（含 png、html）
@@ -213,8 +219,38 @@ def explain(error: str) -> str:
         return "功能還沒寫：請 AI 寫程式讓它通過"
     lines = [ln[2:].strip() for ln in error.splitlines() if ln.startswith("E ")]
     detail = lines[0] if lines else error.strip().splitlines()[-1] if error.strip() else ""
-    detail = re.sub(r"^(AssertionError|assert)\s*:?\s*", "", detail)
-    return f"結果和規格不一樣：{detail}"[:300] if detail else "結果和規格不一樣"
+    what = failure_kind(detail)
+    detail = one_line(re.sub(r"^(AssertionError|assert)\s*:?\s*", "", detail))
+    return f"{what}：{detail}" if detail else what
+
+
+def failure_kind(detail: str) -> str:
+    """這個錯誤是哪一種（只影響報表怎麼寫，不影響有沒有通過）。"""
+    if re.match(r"(AssertionError|assert)\b", detail):
+        return "結果和規格不一樣"
+    if "net::ERR_" in detail:
+        return "網頁打不開"
+    if re.search(r"TimeoutError|TimeoutExpired|Timeout \d+ms exceeded", detail):
+        return "等太久"
+    if re.match(r"[\w.]*(Error|Exception|Exit|Interrupt)\b", detail):
+        return "步驟出錯"
+    return "結果和規格不一樣"
+
+
+def page_log(error: str) -> list[str]:
+    """失敗時留下的網頁紀錄（哪個檔案沒載入、瀏覽器和測試伺服器的錯誤），同一行只留一次。"""
+    lines = [ln.strip() for ln in error.splitlines()]
+    return list(dict.fromkeys(one_line(ln) for ln in lines if ln.startswith(PAGE_LOG)))
+
+
+def in_cell(text: str) -> str:
+    """放進表格的一格：直線和角括號不處理的話，表格會跑掉、字會不見。"""
+    return text.replace("|", "\\|").replace("<", "&lt;")
+
+
+def as_code(text: str) -> str:
+    """錯誤原文用程式碼的樣子顯示，不會被當成排版符號。"""
+    return "`" + one_line(text).replace("`", "'") + "`"
 
 
 def junit_skipped(path: str | None) -> list[str]:
@@ -245,7 +281,7 @@ def describe_other(name: str, error: str) -> str:
     """不屬於任何規格場景的錯誤：載入失敗的測試檔、單元測試……換成看得懂的一行。"""
     if "collection failure" in error:
         return f"`{name.replace('.', '/')}.py`：測試檔載入失敗，裡面的測試一個都沒有跑"
-    return f"{re.sub(r'^test_', '', name)}：{explain(error)}"
+    return "；".join([f"{re.sub(r'^test_', '', name)}：{explain(error)}", *page_log(error)])
 
 
 def scenario_status(element: dict, junit_error: str | None) -> tuple[str, str, str]:
@@ -293,13 +329,14 @@ def build(
     for feature in results:
         rows_ok, rows_bad = [], []
         for el in feature.get("elements", []):
-            status, step, why = scenario_status(el, failures.get(el.get("id", "")))
+            error = failures.get(el.get("id", ""))
+            status, step, why = scenario_status(el, error)
             example = re.search(r"\[(.*)\]$", el.get("id", ""))
             name = el["name"] + (f"（{example[1]}）" if example else "")
             if status == "passed":
                 rows_ok.append(name)
             else:
-                rows_bad.append((name, step, why))
+                rows_bad.append((name, step, "<br>".join(in_cell(x) for x in [why, *page_log(error or "")])))
         passed_total += len(rows_ok)
         failed_total += len(rows_bad)
         mark = "✅" if not rows_bad else "❌"
@@ -359,6 +396,7 @@ def build(
         total, caught = spec_mutation.get("total", 0), spec_mutation.get("killed", 0)
         missed = spec_mutation.get("survived", [])
         unchecked, fixed = spec_mutation.get("unchecked", []), spec_mutation.get("fixed", [])
+        timeouts = spec_mutation.get("timeouts", [])
         ok = not missed
         guards_ok &= ok
         sentences = ""
@@ -368,7 +406,8 @@ def build(
         mark = "✅" if ok else "❌"
         guard_lines.append(f"| {mark} 規格預期值 | 規格預期值：改掉 {total} 個，抓到 {caught} 個{sentences}"
                            + ("" if ok else f"，**有 {len(missed)} 個沒抓到**：改掉以後測試照樣通過，"
-                                            "代表那一句的步驟沒有真的在檢查這個值") + " |")
+                                            "代表那一句的步驟沒有真的在檢查這個值")
+                           + (f"；**有 {len(timeouts)} 個跑太久**，沒辦法檢查" if timeouts else "") + " |")
         if missed:
             spec_lines += [f"### ❌ 規格預期值：有 {len(missed)} 個改掉以後，測試照樣通過", "",
                            "把規格裡的預期值改掉，測試應該要變紅。下面這些改了還是通過，"
@@ -376,9 +415,18 @@ def build(
             spec_lines += [f"- `{s['file']}` 第 {s['line']} 行：{s['text']}（「{s['value']}」改成"
                            f"「{s.get('changed_to', '')}」照樣通過）" for s in missed]
             spec_lines.append("")
-        # 下面兩種只列出來、不擋合併；數字分開寫
+        # 下面三種只列出來、不擋合併；數字分開寫
+        if timeouts:
+            spec_lines += [f"### ⏱️ 規格預期值：有 {len(timeouts)} 個跑太久（只列出，不擋合併）", "",
+                           "跑到時間上限還沒跑完，就停掉了。這不是步驟出錯，也不能算抓到，所以列進「沒被檢查」：", ""]
+            spec_lines += [f"- `{s['file']}` 第 {s['line']} 行：{s['text']}（{s['changed']}，跑了 {s['seconds']} 秒）"
+                           for s in timeouts]
+            spec_lines.append("")
         spec_lines += [f"<details><summary>那麼句沒被檢查：{len(unchecked)} 句（只列出，不擋合併）</summary>", ""]
-        spec_lines += [f"- `{s['file']}` 第 {s['line']} 行：{s['text']}（{s.get('reason', '')}）" for s in unchecked]
+        for s in unchecked:
+            spec_lines.append(f"- `{s['file']}` 第 {s['line']} 行：{s['text']}（{s.get('reason', '')}）")
+            if s.get("error"):
+                spec_lines.append(f"  - 原本的錯誤：{as_code(s['error'])}")
         spec_lines += ["", "</details>", ""]
         spec_lines += [f"<details><summary>句型固定的字：{len(fixed)} 處（改了只會對不上步驟，不是預期值）</summary>",
                        ""]
