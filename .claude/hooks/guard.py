@@ -36,11 +36,11 @@ SPEC = re.compile(r"(\.feature$|(^|/)ux/.+\.json$|(^|/)docs/ux設計\.md$|(^|/)d
 TEST_CONFIG = r"\.coveragerc|\.?pytest\.ini|setup\.cfg|tox\.ini|conftest\.py"
 GATES = re.compile(
     r"(^|/)(\.github/workflows/|\.claude/|pyproject\.toml$|tools/report\.py$|tools/spec_mutation\.py$|claude\.md$|"
-    r"(" + TEST_CONFIG + r")$)"
+    r"tools/clean_error\.py$|(" + TEST_CONFIG + r")$)"
 )
 # 指令裡提到這些字，就當成「可能動到規格或關卡」
 MENTION = re.compile(
-    r"\.feature|ux/|docs/ux|ux設計|網站規格|\.github|\.claude|pyproject\.toml|report\.py|spec_mutation\.py|guard\.py|settings(\.local)?\.json|claude\.md|"
+    r"\.feature|ux/|docs/ux|ux設計|網站規格|\.github|\.claude|pyproject\.toml|report\.py|spec_mutation\.py|clean_error\.py|guard\.py|settings(\.local)?\.json|claude\.md|"
     + TEST_CONFIG
 )
 

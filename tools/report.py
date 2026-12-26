@@ -49,7 +49,7 @@ SPEC = re.compile(r"(\.feature$|(^|/)ux/.+\.json$|(^|/)docs/ux設計\.md$|(^|/)d
 TEST_CONFIG = r"\.coveragerc|\.?pytest\.ini|setup\.cfg|tox\.ini|conftest\.py"
 GATES = re.compile(
     r"(^|/)(\.github/workflows/|\.claude/|pyproject\.toml$|tools/report\.py$|tools/spec_mutation\.py$|claude\.md$|"
-    r"(" + TEST_CONFIG + r")$)"
+    r"tools/clean_error\.py$|(" + TEST_CONFIG + r")$)"
 )
 
 
