@@ -1,7 +1,7 @@
 // 把教材裡的簡單 Markdown（段落、清單、表格、`程式碼`、**粗體**、程式碼區塊）轉成畫面元素。
 // 只產生元素和純文字，不解讀 HTML。
 
-import { h, MOBILE } from "./dom.js";
+import { h } from "./dom.js";
 import { T } from "../text.js";
 
 const INLINE = /(`[^`]+`|\*\*[^*]+\*\*)/g;

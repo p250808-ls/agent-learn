@@ -192,9 +192,10 @@ h2[tabindex="-1"]:focus { outline: none; }
 }
 .diff-no { grid-column: 1 / -1; font-weight: 700; }
 .diff-label { color: var(--c-dull); font-size: 15px; }
-/* 太長就換行，接續的部分比這一行的開頭多縮排 2 格；縮排最多佔一半寬度，才留得下程式碼 */
+/* 太長就換行，接續的部分比這一行的開頭多縮排 2 格。最多 18 格（第 1～6 關教材最深縮排 16 格再加 2），
+   不可以用百分比：留白和往回縮會用不同的寬度計算，兩邊對不起來 */
 .diff-list code {
-  --hang: min(calc((var(--indent) + 2) * 1ch), 50%);
+  --hang: min(calc((var(--indent) + 2) * 1ch), 18ch);
   display: block; padding: 0 0 0 var(--hang); text-indent: calc(-1 * var(--hang)); background: none;
   white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4;
 }
@@ -286,6 +287,9 @@ th { background: var(--c-tint); }
   .demo { padding: 24px 18px; }
 }
 @media (min-width: 600px) { .mobile-bar { display: none; } }
+
+/* 很窄的手機：沒有空格的長程式碼放不下時，在字的中間斷行，才不會在上面多出一行空白 */
+@media (max-width: 374px) { .diff-list code { word-break: break-all; } }
 
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
