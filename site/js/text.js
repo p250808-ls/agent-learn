@@ -63,6 +63,7 @@ export const T = {
 
   explain: "程式在做什麼",
   output: "預期輸出",
+  showOutput: (lines) => `看預期輸出（${lines} 行）`,
   table: "表格",
   checks: "完成檢查",
   checksTitle: "做到這裡才算完成",
@@ -84,7 +85,13 @@ export const T = {
   compareButton: "比對",
   compareNone: "這一步沒有程式碼可以比對。請對照「做完應該看到什麼」。",
   compareSame: "和完成版完全相同。",
-  compareDiff: (n) => `有 ${n} 行和完成版不同：`,
+  compareDiff: (n) => `有 ${n} 個地方和完成版不同：`,
+  diffKind: {
+    changed: (n) => `第 ${n} 行不一樣`,
+    missing: (n) => `漏了第 ${n} 行`,
+    extra: (n) => `多了一行（你的第 ${n} 行）`,
+  },
+  blankLine: "（空白行）",
   yours: "你的",
   answer: "完成版",
   restartWarn: "會蓋掉 my-agent 裡的檔案，請先自行備份。",

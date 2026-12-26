@@ -1,17 +1,17 @@
 // 畫面：關卡頁。只負責顯示和接收操作；進度、比對、找步驟都呼叫 rules/。
 
 import {
-  clampStep, getLevel, levelOutput, loadCourse, problemFolded, restartFile, restartLabel, SECTIONS, stepCode,
-  stepEdits,
+  clampStep, getLevel, levelOutput, loadCourse, problemFolded, restartFile, restartLabel, SECTIONS, showsOutput,
+  stepCode, stepEdits,
 } from "../rules/course.js";
-import { diffLines } from "../rules/diff.js";
+import { diffLines, indentOf } from "../rules/diff.js";
 import * as P from "../rules/progress.js";
 import { keepWork, NO_WORK } from "../rules/work.js";
 import { loadState, saveState } from "../store.js";
 import { MAP, T } from "../text.js";
-import { codeBox, editBox, commandBox } from "./codebox.js";
+import { codeBox, commandBox, editBox, lineCount } from "./codebox.js";
 import { append, clear, h, MOBILE, noticeSlot, scrollBehavior, showNear } from "./dom.js";
-import { blocks, inline } from "./md.js";
+import { blocks, inline, table } from "./md.js";
 
 const app = {
   course: null,
@@ -21,7 +21,8 @@ const app = {
   step: 1,
   view: "step",
   problemOpen: false,   // 收成一行的「要解決的問題」有沒有被點開
-  drawnStep: null,      // 畫面上現在是哪一步；換步驟時 problemOpen 重來
+  outputOpen: false,    // 手機最後一步的「看預期輸出」有沒有被點開
+  drawnStep: null,      // 畫面上現在是哪一步；換步驟時上面兩個重來
   work: NO_WORK,        // 「我跟丟了」和小挑戰做到一半的東西；留不留由 rules/work.js 決定
   notices: [],
   focus: null,
@@ -188,13 +189,44 @@ function stepPanel(level) {
     h("p", { class: "step-intro" }, inline(step.intro)),
     mobile ? [what, box] : [box, h("div", { class: "explain-grid" }, what, see)],
     mobile ? see : null,
+    showsOutput(level, step.number) ? stepOutput(level) : null,
     mobile ? h("p", { class: "tip" }, T.mobileTip) : null,
     stepActions(level, step, done),
     lostBox(level, step, code),
   );
 }
 
+// 最後一步的預期輸出：電腦直接顯示，手機先收合
+function stepOutput(level) {
+  if (!MOBILE.matches) {
+    return h("section", { class: "step-output", testid: "step-output" }, h("h3", {}, T.output), outputBody(level));
+  }
+  return h(
+    "details",
+    { class: "codebox step-output", testid: "step-output", open: app.outputOpen },
+    h("summary", { class: "code-toggle" }, T.showOutput(lineCount(levelOutput(level, theme())))),
+    outputBody(level),
+  );
+}
+
+// 預期輸出和前後的說明；最後一步和「程式在做什麼」用同一份
+function outputBody(level) {
+  return [
+    h("div", { class: "output-lead", testid: "output-before" }, blocks(level.output_before)),
+    h("pre", { class: "md-pre", tabindex: "0", testid: "output" }, h("code", {}, levelOutput(level, theme()))),
+    h("div", { class: "output-note", testid: "output-after" }, blocks(level.output_after)),
+  ];
+}
+
 // ── 我跟丟了 ──
+
+// 比對結果的一行。換行後接續的部分用樣式縮排，不加任何字，複製時才不會多出東西
+function diffSide(label, line) {
+  if (line === null) return null;
+  const code = h("code", {}, line);
+  code.style.setProperty("--indent", String(indentOf(line)));
+  return [h("span", { class: "diff-label" }, label), line.trim() ? code : h("span", { class: "diff-blank" }, T.blankLine)];
+}
 
 function lostBox(level, step, code) {
   const area = h("div", { class: "lost-area" });
@@ -230,11 +262,9 @@ function lostBox(level, step, code) {
             h(
               "li",
               { "data-diff-line": String(d.line) },
-              h("span", { class: "diff-no" }, `第 ${d.line} 行`),
-              h("span", { class: "diff-label" }, T.yours),
-              h("code", {}, d.yours || " "),
-              h("span", { class: "diff-label" }, T.answer),
-              h("code", {}, d.answer || " "),
+              h("span", { class: "diff-no", testid: "diff-title" }, T.diffKind[d.kind](d.line)),
+              diffSide(T.yours, d.yours),
+              diffSide(T.answer, d.answer),
             ),
           ),
         ),
@@ -304,6 +334,8 @@ function checksPanel(level) {
   const total = level.checks.length;
   const ticked = P.checked(app.state, theme(), app.n);
   const left = () => P.checksLeft(app.state, theme(), app.n, total);
+  const slot = noticeSlot();   // 提醒放在按鈕下面：放在頁面最上面時，較矮的手機會看不到
+  slot.dataset.testid = "checks-left";
   let warned = null;   // 按過「下一關」後出現的提醒；之後跟著勾選更新
   const next = h(
     "a",
@@ -313,7 +345,8 @@ function checksPanel(level) {
   next.addEventListener("click", (event) => {
     if (left() > 0 && !warned) {
       event.preventDefault();
-      warned = notify(T.checksLeft(left(), app.n + 1));
+      showNear(slot, T.checksLeft(left(), app.n + 1));
+      warned = slot.firstElementChild;
     }
   });
   const items = level.checks.map((text, i) => {
@@ -324,9 +357,7 @@ function checksPanel(level) {
       next.dataset.emphasis = String(left() === 0);
       if (warned) {
         warned.textContent = T.checksLeft(left(), app.n + 1);
-        warned.hidden = left() === 0;
-        const region = warned.parentElement;
-        region.hidden = [...region.children].every((line) => line.hidden);
+        slot.hidden = left() === 0;
       }
     });
     return h("li", {}, box, h("label", { for: id }, inline(text)));
@@ -338,6 +369,7 @@ function checksPanel(level) {
     h("ul", { class: "checklist" }, items),
     note(level.checks_note, "checks-note"),
     h("div", { class: "actions" }, next, backButton()),
+    slot,
   );
 }
 
@@ -351,21 +383,7 @@ function errorsPanel(level) {
     "section",
     { class: "view-panel", testid: "errors", "aria-labelledby": "view-title" },
     h("h2", { id: "view-title", tabindex: "-1" }, T.errors),
-    h(
-      "div",
-      { class: "table-wrap", tabindex: "0", role: "region", "aria-label": T.errors },
-      h(
-        "table",
-        {},
-        h("thead", {}, h("tr", {}, T.errorsHead.map((t) => h("th", { scope: "col" }, t)))),
-        h(
-          "tbody",
-          {},
-          level.errors.map((e) => h("tr", {}, h("td", {}, inline(e.see)), h("td", {}, inline(e.cause)),
-            h("td", {}, inline(e.fix)))),
-        ),
-      ),
-    ),
+    table([T.errorsHead, null, ...level.errors.map((e) => [e.see, e.cause, e.fix])], T.errors, MOBILE.matches),
     note(level.errors_note, "errors-note"),
     h("div", { class: "actions" }, backButton()),
   );
@@ -420,9 +438,7 @@ function explainPanel(level) {
     h("h2", { id: "view-title", tabindex: "-1" }, T.explain),
     h("div", { testid: "explain-body" }, blocks(level.explain)),
     h("h3", {}, T.output),
-    h("div", { testid: "output-before" }, blocks(level.output_before)),
-    h("pre", { class: "md-pre", tabindex: "0", testid: "output" }, h("code", {}, levelOutput(level, theme()))),
-    h("div", { class: "output-note", testid: "output-after" }, blocks(level.output_after)),
+    outputBody(level),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn-primary",
       onclick: () => go({ view: "checks", focus: "view" }) }, T.checks), backButton()),
   );
@@ -490,11 +506,16 @@ function notBuilt(root) {
   ]);
 }
 
-// 打勾、切換主題會重畫整頁：重畫前先記住「要解決的問題」現在開著還是收著；換步驟就重來
-function rememberProblem(root) {
-  const box = root.querySelector("details.problem");
-  if (app.drawnStep !== app.step) app.problemOpen = false;
-  else if (box) app.problemOpen = box.open;
+// 打勾、切換主題會重畫整頁：重畫前先記住「要解決的問題」和「看預期輸出」現在開著還是收著；換步驟就重來
+function rememberOpen(root) {
+  const problem = root.querySelector("details.problem");
+  const output = root.querySelector("details.step-output");
+  if (problem) app.problemOpen = problem.open;
+  if (output) app.outputOpen = output.open;
+  if (app.drawnStep !== app.step) {
+    app.problemOpen = false;
+    app.outputOpen = false;
+  }
   app.drawnStep = app.step;
 }
 
@@ -507,7 +528,7 @@ function rememberWork(root) {
 
 function render() {
   const root = document.getElementById("app");
-  rememberProblem(root);
+  rememberOpen(root);
   rememberWork(root);
   clear(root);
   const level = getLevel(app.course, app.n);

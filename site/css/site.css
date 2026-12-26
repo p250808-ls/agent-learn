@@ -187,12 +187,18 @@ h2[tabindex="-1"]:focus { outline: none; }
 .compare-result p { margin: 16px 0 8px; }
 .diff-list { list-style: none; padding: 0; margin: 0; }
 .diff-list li {
-  display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 10px 12px; margin-bottom: 8px;
-  background: var(--c-diff-bg); border-radius: var(--r-button); overflow-x: auto;
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; padding: 10px 12px; margin-bottom: 8px;
+  background: var(--c-diff-bg); border-radius: var(--r-button);
 }
 .diff-no { grid-column: 1 / -1; font-weight: 700; }
 .diff-label { color: var(--c-dull); font-size: 15px; }
-.diff-list code { background: none; white-space: pre; }
+/* 太長就換行，接續的部分比這一行的開頭多縮排 2 格；縮排最多佔一半寬度，才留得下程式碼 */
+.diff-list code {
+  --hang: min(calc((var(--indent) + 2) * 1ch), 50%);
+  display: block; padding: 0 0 0 var(--hang); text-indent: calc(-1 * var(--hang)); background: none;
+  white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4;
+}
+.diff-blank { color: var(--c-dull); }
 
 .checklist { list-style: none; padding: 0; margin: 0; }
 .checklist li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; }
@@ -257,6 +263,18 @@ th { background: var(--c-tint); }
   .more button[aria-current] .more-name { font-weight: 700; text-decoration: none; }
   .more-here { font-size: 15px; color: var(--c-current-text); }
   .lost { padding: 4px 16px; }
+  /* 常見錯誤：一列一張卡片 */
+  .cards { list-style: none; margin: 12px 0 20px; padding: 0; }
+  .cards li {
+    margin-bottom: 12px; padding: 14px 16px; background: var(--c-white); border: 1px solid var(--c-line); border-radius: var(--r-card);
+  }
+  .cards dl { margin: 0; }
+  .cards dt { font-size: 15px; line-height: 1.5; color: var(--c-dull); }
+  .cards dd { margin: 0 0 10px; overflow-wrap: anywhere; }
+  .cards dd:first-of-type { font-weight: 700; }
+  .cards dd:last-child { margin-bottom: 0; }
+  /* 比對結果：標籤放在程式碼上面，程式碼用滿整個寬度 */
+  .diff-list li { grid-template-columns: minmax(0, 1fr); }
   .mobile-bar {
     position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; padding: 12px 20px 20px;
     background: var(--c-white); border-top: 1px solid #C9D5DC;
@@ -280,6 +298,15 @@ th { background: var(--c-tint); }
 
 /* 預期輸出框後面的說明，和框留一點距離 */
 .md-pre + .output-note { margin-top: 16px; }
+
+/* 最後一步的預期輸出：電腦直接顯示；手機是可以收合的深色框，說明文字也在框裡 */
+.step-output { margin-top: 28px; }
+.step-output h3 { margin: 0 0 8px; font-size: 18px; line-height: 1.5; }
+.step-output p { margin: 0 0 8px; }
+.codebox.step-output { margin-top: 18px; }
+.codebox .output-lead, .codebox .output-note { margin: 0; padding: 0 18px; }
+.codebox .output-lead p, .codebox .output-note p { margin: 0; padding: 14px 0; }
+.codebox .output-lead code, .codebox .output-note code { background: var(--c-code-head); color: inherit; }
 
 /* 完成檢查清單、常見錯誤表格下方的說明 */
 .panel-note { margin-top: 20px; }
