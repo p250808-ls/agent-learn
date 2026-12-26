@@ -46,6 +46,8 @@ class _QuietHandler(SimpleHTTPRequestHandler):
     """和 Cloudflare 一樣：每個回應照 _headers 加安全設定；找不到的頁面回 404.html。"""
 
     rules = _header_rules(SITE / "_headers")
+    # 讓瀏覽器重複使用連線：每個檔案都開新連線的話，同時跑很多測試會用完電腦的臨時連接埠
+    protocol_version = "HTTP/1.1"
 
     def log_message(self, *args):  # 測試時不要洗版
         pass

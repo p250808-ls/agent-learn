@@ -7,6 +7,7 @@
 import importlib.util
 import json
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
@@ -744,6 +745,7 @@ def _rotate(ui, turn):
 
 @when(parsers.re(r"在比對框輸入「(?P<text>.+)」$"))
 def _type_compare(ui, text):
+    ui["pasted"] = text  # 後面的「貼上的內容」就是這一段
     ui["page"].get_by_test_id("compare-input").fill(text)
 
 
@@ -771,6 +773,43 @@ def _compare_is(ui, text):
 @then(parsers.re(r"比對框裡有「(?P<count>\d+)」個字$"))
 def _compare_count(ui, count):
     assert [str(len(text)) for text in _compare_text(ui)] == [count]
+
+
+@then(parsers.re(r"比對結果裡有「(?P<count>\d+)」個字$"))
+def _result_count(ui, count):
+    results = ui["page"].get_by_test_id("compare-result").all_inner_texts()
+    assert [str(len(text.strip())) for text in results] == [count]
+
+
+# 瀏覽器能留下資料的每一個地方；Cookie 另外從瀏覽器讀，網頁讀不到的 Cookie 才不會漏掉
+STORED = """async () => ({
+  儲存空間: JSON.stringify({ ...localStorage }), 暫時儲存空間: JSON.stringify({ ...sessionStorage }),
+  網址: location.href, 瀏覽紀錄: JSON.stringify(history.state), 視窗名稱: window.name,
+  資料庫: JSON.stringify(await indexedDB.databases()), 快取: JSON.stringify(await caches.keys()),
+})"""
+
+
+def _decoded(text):
+    """網址和 Cookie 裡的中文會被編碼，而且可能編了不只一次：還原到不會再變為止。"""
+    while (plain := unquote(text)) != text:
+        text = plain
+    return text
+
+
+@then(parsers.re(r"瀏覽器存下的資料裡，貼上的內容出現「(?P<count>\d+)」次$"))
+def _stored_count(ui, count):
+    page = ui["page"]
+    stored = page.evaluate(STORED)
+    assert "agent-learn" in stored["儲存空間"], f"瀏覽器沒有存下進度，等於沒檢查到：{stored}"
+    stored["Cookie"] = json.dumps(page.context.cookies(), ensure_ascii=False)
+    found = {place: _decoded(text).count(ui["pasted"]) for place, text in stored.items()}
+    assert str(sum(found.values())) == count, f"貼上的內容存進了：{[place for place, n in found.items() if n]}"
+
+
+@then(parsers.re(r"看得到的提示有「(?P<count>\d+)」則$"))
+def _hints_count(ui, count):
+    assert ui["page"].get_by_role("button", name="看答案", exact=True).is_visible(), "現在不在小挑戰這一頁"
+    assert str(ui["page"].locator('[data-testid="hint-body"]:visible').count()) == count
 
 
 @then(parsers.re(r"看得到的提示依序是「(?P<titles>.+)」$"))

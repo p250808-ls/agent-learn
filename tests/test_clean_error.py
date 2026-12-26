@@ -2,6 +2,8 @@
 
 這裡的金鑰全部是假的，而且拆開來寫，金鑰掃描才不會誤認成真的金鑰。
 """
+import time
+
 import pytest
 
 from tools.clean_error import HIDDEN, LIMIT, clean, one_line
@@ -101,3 +103,148 @@ def test_只寫到使用者資料夾時不會留下使用者名稱(path):
 ])
 def test_一般的錯誤訊息一個字都不會少(text):
     assert clean(text, NO_ENV) == text
+
+
+# ── 名稱後面接金鑰的各種寫法 ──
+
+@pytest.mark.parametrize("before, after", [
+    ("passphrase=", ""), ("private_key=", ""), ("access_key: ", ""), ("DB_PASS=", ""), ("pwd=", ""), ("session=", ""),
+    ("Authorization: ", ""), ("authorization: token ", ""), ("Cookie: sid=", ""), ("Set-Cookie: a=1; sid=", "; Path=/"),
+    ("密碼：", ""), ("金鑰是 ", ""), ("權杖=", ""), ("password：", ""), ("password => ", ""),
+    ("('x-api-key', '", "')"), ("(b'x-api-key', b'", "')"), ('{\\"api_key\\": \\"', '\\"}'), ("x-api-key ", ""),
+])
+def test_有名稱的金鑰_換一種寫法也會被遮住(before, after):
+    result = clean(f"連線失敗 {before}{FAKE_BODY}{after} 請重試", NO_ENV)
+    assert FAKE_BODY not in result
+    assert "連線失敗" in result and HIDDEN in result and result.endswith("請重試")
+
+
+@pytest.mark.parametrize("text, secret", [
+    ("password=Fake123", "Fake123"),
+    ("password: fk12", "fk12"),
+    ('password="fake one two"', "one two"),
+    ('{"password": "fake one two"}', "one two"),
+    ("password=fake'secretpart99", "secretpart99"),
+    ('"password": "fake\'secretpart99"', "secretpart99"),
+], ids=["7 個字", "4 個字", "有空格", "JSON 有空格", "中間有引號", "引號裡有引號"])
+def test_短的_有空格或引號的密碼也會被遮住(text, secret):
+    result = clean(f"連線失敗 {text} 請重試", NO_ENV)
+    assert secret not in result
+    assert HIDDEN in result and result.endswith("請重試")
+
+
+# ── 網址 ──
+
+@pytest.mark.parametrize("url", [
+    f"redis://:{FAKE_BODY}@example.com/0",
+    f"https://{FAKE_BODY}@example.com/a",
+    f"https://user:fake@{FAKE_BODY}@example.com/a",
+    f"https://user:fake/{FAKE_BODY}@example.com/a",
+    f"https://example.com/a?key={FAKE_BODY}",
+    f"https://example.com/a?n=1&sig={FAKE_BODY}&m=2",
+    f"https://example.com/a?X-Amz-Signature={FAKE_BODY}",
+    f"https://hooks.slack.com/services/T000/B000/{FAKE_BODY}",
+], ids=["只有密碼", "只有權杖", "密碼有 @", "密碼有斜線", "key", "sig", "AWS 簽章", "Slack 通知網址"])
+def test_網址裡的金鑰會被遮住(url):
+    result = clean(f"打不開 {url} 請重試", NO_ENV)
+    assert FAKE_BODY not in result
+    assert result.startswith("打不開 ") and HIDDEN in result and result.endswith(" 請重試")
+
+
+# ── 其他服務的格式 ──
+
+@pytest.mark.parametrize("secret", [
+    "gl" + "pat-" + FAKE_BODY, "sk" + "_live_" + FAKE_BODY, "wh" + "sec_" + FAKE_BODY, "h" + "f_" + FAKE_BODY,
+    "np" + "m_" + FAKE_BODY, "S" + "G." + FAKE_BODY + "." + FAKE_BODY, "AS" + "IA" + "FAKEFAKEFAKEFAKE",
+    "ya" + "29." + FAKE_BODY, "xa" + "pp-1-" + FAKE_BODY,
+], ids=["GitLab", "Stripe", "Stripe 通知", "Hugging Face", "npm", "SendGrid", "AWS 臨時", "Google 登入", "Slack App"])
+def test_其他服務的金鑰會被遮住(secret):
+    assert clean(f"連線失敗 {secret} 請重試", NO_ENV) == f"連線失敗 {HIDDEN} 請重試"
+
+
+@pytest.mark.parametrize("before", ["\\n", "\\t", "_", "key"], ids=["換行符號", "定位符號", "底線", "英文字"])
+def test_金鑰前面黏著別的字也認得出來(before):
+    assert clean(f"讀到{before}sk-" + "ant-" + FAKE_BODY + " 不對", NO_ENV) == f"讀到{before}{HIDDEN} 不對"
+
+
+# ── 環境變數 ──
+
+@pytest.mark.parametrize("name", ["DB_PASS", "DB_PWD", "PROXY_AUTH"])
+def test_更多名稱的環境變數也當成金鑰(name):
+    assert clean("伺服器說 plain-looking-value 不對", {name: "plain-looking-value"}) == f"伺服器說 {HIDDEN} 不對"
+
+
+@pytest.mark.parametrize("url", [
+    "postgres://user:plain-looking-value@db.example.com/x", "https://plain-looking-value@example.com/1",
+], ids=["帳號和密碼", "只有權杖"])
+def test_環境變數是網址時_只遮裡面的密碼(url):
+    result = clean("伺服器說 plain-looking-value 不對，網站 https://example.com/1 正常", {"DATABASE_URL": url})
+    assert result == f"伺服器說 {HIDDEN} 不對，網站 https://example.com/1 正常"
+
+
+@pytest.mark.parametrize("value, shown", [
+    ("fake/key+99", "fake%2Fkey%2B99"),
+    ("fakeline1\nfakeline2", "fakeline1\\nfakeline2"),
+    ("fake123", "fake123"),
+], ids=["網址編碼過", "有換行", "7 個字"])
+def test_環境變數的金鑰_換個樣子出現也會被遮住(value, shown):
+    result = clean(f"伺服器說 {shown} 不對", {"MY_KEY": value})
+    assert not [part for part in shown.split("\\n") if part in result]
+    assert HIDDEN in result
+
+
+@pytest.mark.parametrize("env", [
+    {"PWD": "plain-looking-value"}, {"OLDPWD": "plain-looking-value"}, {"GIT_AUTHOR_NAME": "plain-looking-value"},
+    {"MY_KEY": "abcdef"}, {"MY_KEY": "1"},
+], ids=["目前資料夾", "上一個資料夾", "作者名稱", "普通短字", "一個數字"])
+def test_不是金鑰的環境變數不會被遮(env):
+    assert clean("伺服器說 plain-looking-value 不對 abcdef 1", env) == "伺服器說 plain-looking-value 不對 abcdef 1"
+
+
+# ── 不可以遮太多：報表要看得懂 ──
+
+@pytest.mark.parametrize("text", [
+    "金鑰是否正確",
+    "金鑰是空的",
+    "密碼：必填",
+    "password: 必填",
+    "max_tokens=4096",
+    "max_tokens=4096000000",
+    "{'input_tokens': 12345678, 'output_tokens': 87654321}",
+    "密碼：至少 8 個字，要有英文和數字",
+    "金鑰是 ANTHROPIC_API_KEY，寫在 .env",
+    "assert ['token', 'password'] == ['x-api-key', 'content-type']",
+    "329 passed, pass=329 fail=0",
+    "test session: starts",
+    "session=3",
+    "task-list-12345 和 risk-analysis 都通過",
+    "commit 60eb9183ef8baba1146372f1d10576b8eece7bfb",
+    "http://127.0.0.1:5123/level.html?n=4&step=2&at=a@b",
+    "bypass=required-value-1",
+    "password: 'must be at least 8 characters'",
+])
+def test_普通句子一字不差(text):
+    assert clean(text, NO_ENV) == text
+
+
+# ── 很長的錯誤訊息 ──
+
+LONG = 200_000
+LONG_TEXTS = {
+    "一般文字": "錯誤 line 12 ", "英文字黏在一起": "a", "資料夾": "/aa bb", "Windows 資料夾": "C:\\aa bb\\",
+    "斜線": "/",
+    "反斜線": "\\", "引號": "'", "網址": "https://a:b", "網址參數": "?key=", "名稱": "password", "名稱和等號": "token=",
+    "JWT 開頭": "-eyJaaaaaaaaa", "私鑰開頭": "-----BEGIN PRIVATE KEY-----", "金鑰開頭": "sk-", "Cookie": "Cookie: a=",
+    "空格": " ", "個人資料夾": "/home/amy/aa bb ",
+}
+
+
+@pytest.mark.parametrize("piece", LONG_TEXTS.values(), ids=LONG_TEXTS.keys())
+def test_很長的錯誤訊息不會卡住(piece):
+    secret = "sk-" + "ant-" + FAKE_BODY
+    text = (piece * (LONG // len(piece) + 1))[:LONG] + " " + secret
+    began = time.perf_counter()
+    result = clean(text, {"HOME": "/home/amy"})
+    took = time.perf_counter() - began
+    assert secret not in result
+    assert took < 5, f"{LONG} 個字花了 {took:.1f} 秒"
