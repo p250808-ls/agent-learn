@@ -303,6 +303,7 @@ th { background: var(--c-tint); }
 .step-output { margin-top: 28px; }
 .step-output h3 { margin: 0 0 8px; font-size: 18px; line-height: 1.5; }
 .step-output p { margin: 0 0 8px; }
+.step-output .md-pre code { font-size: inherit; }   /* 照設計文件：電腦 15px、手機 14px */
 .codebox.step-output { margin-top: 18px; }
 .codebox .output-lead, .codebox .output-note { margin: 0; padding: 0 18px; }
 .codebox .output-lead p, .codebox .output-note p { margin: 0; padding: 14px 0; }
