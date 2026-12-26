@@ -46,6 +46,11 @@ export function levelOutput(level, theme) {
   return level.output[theme];
 }
 
+/** 預期輸出要不要直接放在這一步：每一關的最後一步都是執行，做完就要對照結果。 */
+export function showsOutput(level, step) {
+  return step === level.steps.length;
+}
+
 /** 這個主題「從本關起點重來」的下載檔。 */
 export function restartFile(level, theme) {
   return level.restart[theme];

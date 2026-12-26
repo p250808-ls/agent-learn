@@ -6,6 +6,7 @@
 """
 import importlib.util
 import json
+import re
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -14,7 +15,8 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 scenarios("../specs/畫面.feature")
 
-SCREENS = {"電腦": (1280, 800), "窄螢幕": (700, 900), "手機": (375, 812)}
+SCREENS = {"電腦": (1280, 800), "窄螢幕": (700, 900), "手機": (375, 812),
+           "手機，高 667": (375, 667), "手機，高 568": (320, 568)}
 PAGES = {"首頁": "/", "第 1 關": "/level.html?n=1", "第 2 關": "/level.html?n=2", "第 3 關": "/level.html?n=3",
          "第 4 關": "/level.html?n=4", "第 5 關": "/level.html?n=5",
          "第 6 關": "/level.html?n=6"}
@@ -148,6 +150,7 @@ def _open_step(ui, n, m):
 def _open_part(ui, n, part):
     _go(ui, f"/level.html?n={n}")
     _click(ui, part)
+    _wait_scroll(ui["page"])  # 打開後會捲到標題；等它停下來再操作，結果才不會時好時壞
 
 
 @when(parsers.re(r"打開第「(?P<n>\d+)」關的「我跟丟了」"))
@@ -549,7 +552,7 @@ def _in_problem(ui, label, text):
     return found
 
 
-@when(parsers.re(r"點開「(?P<label>.+)」$"))
+@when(parsers.re(r"點開「(?P<label>(?!看預期輸出).+)」$"))
 def _unfold(ui, label):
     _problem(ui, label).locator("summary").click()
 
@@ -830,7 +833,9 @@ def _uncheck_some(ui, count):
 @then(parsers.re(r"完成檢查的提醒剩下「(?P<count>\d+)」則$"))
 def _reminders(ui, count):
     assert ui["page"].get_by_test_id("checks").is_visible(), "現在不在完成檢查這一頁"
-    assert str(ui["page"].locator('[data-testid="notices"] p:visible').count()) == count
+    # 提醒在「下一關」按鈕下面；頁面最上面的提示區如果也出現，一樣算進去
+    places = '[data-testid="checks-left"] p:visible, [data-testid="notices"] p:visible'
+    assert str(ui["page"].locator(places).count()) == count
 
 
 @then(parsers.re(r"「(?P<label>[^」]+)」按鈕沒有被突出顯示$"))
@@ -875,13 +880,17 @@ def _press_at(ui, label, place):
     button.click()
 
 
-@then(parsers.re(r"這個提示的位置是「(?P<where>.+)」$"))
-def _notice_where(ui, where):
-    page = ui["page"]
-    # 等捲動停下來（連續 5 個影格位置都一樣）再量
+def _wait_scroll(page):
+    """等捲動停下來（連續 5 個影格位置都一樣）再量。"""
     page.evaluate("""new Promise(done => { let last = null, same = 0; const look = () => {
         same = window.scrollY === last ? same + 1 : 0; last = window.scrollY;
         if (same >= 5) done(); else requestAnimationFrame(look); }; look(); })""")
+
+
+@then(parsers.re(r"這個提示的位置是「(?P<where>.+)」$"))
+def _notice_where(ui, where):
+    page = ui["page"]
+    _wait_scroll(page)
     notice = page.locator('[role="status"]:visible p').filter(has_text=ui["notice"])
     assert notice.count() == 1, f"「{ui['notice']}」應該剛好出現一次"
     assert notice.evaluate("el => { const box = el.getBoundingClientRect(); " + VISIBLE_END + """
@@ -898,7 +907,7 @@ def _notice_without(ui, text):
 
 # ── 用鍵盤操作 ──
 
-CODE_ITEMS = {"看程式碼": "code-toggle", "程式碼": "code-text", "複製": "copy"}
+CODE_ITEMS = {"看程式碼": "code-toggle", "程式碼": "code-text", "複製": "copy", "預期輸出": "output"}
 
 
 @when(parsers.re(r"用 Tab 移到程式碼框的「(?P<item>.+)」$"))
@@ -927,3 +936,223 @@ def _ring_sides(ui, count):
         }
         return seen.reduce((a, b) => a + b); }""")
     assert str(sides) == count
+
+
+# ── 常見錯誤：手機用卡片，其他寬度用表格 ──
+
+def _errors(ui):
+    return ui["page"].get_by_test_id("errors")
+
+
+@then(parsers.re(r"常見錯誤有「(?P<count>\d+)」張卡片$"))
+def _cards_count(ui, count):
+    assert str(_errors(ui).locator('[data-testid="cards"] > li:visible').count()) == count
+    assert _errors(ui).locator("table").count() == 0, "卡片和表格同時出現"
+
+
+@then(parsers.re(r"每張卡片依序寫「(?P<names>.+)」$"))
+def _cards_names(ui, names):
+    cards = _errors(ui).locator('[data-testid="cards"] > li').evaluate_all("""els => els.map(el => ({
+        names: [...el.querySelectorAll('dt')].map(e => e.innerText.trim()),
+        texts: [...el.querySelectorAll('dd')].map(e => e.innerText.trim()) }))""")
+    assert cards, "沒有卡片，等於沒檢查到"
+    for card in cards:
+        assert "、".join(card["names"]) == names
+        assert len(card["texts"]) == len(card["names"]) and all(card["texts"]), f"有欄位是空的：{card}"
+
+
+@then(parsers.re(r"常見錯誤超出畫面「(?P<px>\d+)」px$"))
+def _errors_overflow(ui, px):
+    # 看每一塊內容的右邊界；被外框切掉、要左右滑才看得到的也算超出
+    over = _errors(ui).evaluate("""el => Math.max(0, ...[...el.querySelectorAll('*')].map(e =>
+        Math.round(e.getBoundingClientRect().right - document.documentElement.clientWidth)))""")
+    assert str(over) == px
+
+
+@then(parsers.re(r"常見錯誤是「(?P<rows>\d+)」列的表格$"))
+def _errors_table(ui, rows):
+    assert str(_errors(ui).locator("table tbody tr:visible").count()) == rows
+
+
+# ── 比對這一步：只標出真正不同的地方 ──
+
+def _typo(line):
+    """把這一行中間相鄰、不一樣的兩個字對調，像是打錯字。"""
+    for i in range(len(line) // 2, len(line) - 1):
+        if line[i] != line[i + 1]:
+            return line[:i] + line[i + 1] + line[i] + line[i + 2:]
+    raise ValueError(f"這一行沒辦法打錯字：{line!r}")
+
+
+# 每一種改法：把完成版的那一行換成哪幾行
+CHANGES = [
+    (r"漏掉第「(\d+)」行", lambda line: []),
+    (r"第「(\d+)」行打錯字", lambda line: [_typo(line)]),
+    (r"第「(\d+)」行少了開頭的空格", lambda line: [line.lstrip(" ")]),
+    (r"第「(\d+)」行重複寫了兩次", lambda line: [line, line]),
+    (r"在第「(\d+)」行後面多一行空白", lambda line: [line, ""]),
+    (r"在第「(\d+)」行後面多一行「(.+)」", lambda line, text: [line, text]),
+]
+
+
+@when(parsers.re(r"貼上完成版，但(?!把第)(?P<how>.+)$"))
+def _paste_edited(ui, how):
+    lines = [[line] for line in ui["page"].get_by_test_id("code-text").text_content().split("\n")]
+    original = [line for [line] in lines]
+    for part in how.split("，"):
+        number, edit, extra = next(
+            (int(found[1]), edit, found.groups()[1:]) for pattern, edit in CHANGES
+            if (found := re.fullmatch(pattern, part)))
+        lines[number - 1] = edit(original[number - 1], *extra)
+        assert lines[number - 1] != [original[number - 1]], f"「{part}」沒有改到任何東西"
+    ui["pasted_lines"] = [line for group in lines for line in group]
+    ui["page"].get_by_test_id("compare-input").fill("\n".join(ui["pasted_lines"]))
+    _click(ui, "比對")
+
+
+@when(parsers.re(r"貼上第「(?P<n>\d+)」關步驟「(?P<m>\d+)」的程式碼$"))
+def _paste_other_step(ui, n, m):
+    code = ui["page"].evaluate("""async ([n, m]) => {
+        const course = await (await fetch('data/course.json')).json();
+        const theme = document.querySelector('[data-testid="theme-select"]').value;
+        return course.levels[n].steps[m - 1].code[theme]; }""", [n, int(m)])
+    ui["page"].get_by_test_id("compare-input").fill(code)
+    _click(ui, "比對")
+
+
+@when(parsers.re(r"比對框裡(?P<what>什麼都沒有|只有空白的行)，按下比對$"))
+def _paste_blank(ui, what):
+    ui["page"].get_by_test_id("compare-input").fill({"什麼都沒有": "", "只有空白的行": "  \n\n   \n"}[what])
+    _click(ui, "比對")
+
+
+@when(parsers.re(r"貼上「(?P<count>\d+)」行不一樣的內容$"))
+def _paste_long(ui, count):
+    # fill 是一行一行模擬打字，1 萬行要好幾分鐘；真的貼上不到 1 秒，所以直接放進去，再通知網頁內容變了
+    ui["page"].get_by_test_id("compare-input").evaluate(
+        "(el, text) => { el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); }",
+        "\n".join(f"value_{i} = {i}" for i in range(int(count))))
+    # 從按下去算到畫面真的畫出來（排版完成、再過兩個影格）
+    ui["compare_ms"] = ui["page"].get_by_role("button", name="比對", exact=True).evaluate("""async button => {
+        const start = performance.now();
+        button.click();
+        document.body.getBoundingClientRect();
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+        return performance.now() - start; }""")
+
+
+@then(parsers.re(r"比對花的時間是「(?P<verdict>.+)」$"))
+def _compare_time(ui, verdict):
+    actual = "不到 2 秒" if ui["compare_ms"] < 2000 else "2 秒以上"
+    assert actual == verdict, f"花了 {ui['compare_ms']:.0f} 毫秒"
+
+
+@then(parsers.re(r"比對結果的標題依序是「(?P<titles>.+)」$"))
+def _diff_titles(ui, titles):
+    shown = ui["page"].get_by_test_id("compare-result").locator('[data-testid="diff-title"]:visible').all_inner_texts()
+    assert "、".join(title.strip() for title in shown) == titles
+
+
+# 把文字依畫面上的位置分成一行一行，回傳每一行最左邊的字在哪裡（不算空白）；ROWS(元素) 可以重複使用
+ROWS = """el => {
+  const rows = [], range = document.createRange();
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    for (let i = 0; i < node.length; i += 1) {
+      if (!node.data[i].trim()) continue;
+      range.setStart(node, i); range.setEnd(node, i + 1);
+      const box = range.getBoundingClientRect(), middle = (box.top + box.bottom) / 2;
+      const row = rows.find(r => Math.abs(r.middle - middle) < 8);
+      if (row) { row.left = Math.min(row.left, box.left); row.right = Math.max(row.right, box.right); }
+      else rows.push({ middle, left: box.left, right: box.right });
+    }
+  }
+  return rows; }"""
+
+
+@then(parsers.re(r"比對結果的標籤「(?P<labels>.+)」都排成「(?P<rows>\d+)」行$"))
+def _labels_one_row(ui, labels, rows):
+    found = ui["page"].get_by_test_id("compare-result").locator(".diff-label")
+    assert "、".join(text.strip() for text in found.all_inner_texts()) == labels
+    counts = found.evaluate_all(f"els => els.map({ROWS}).map(rows => rows.length)")
+    assert {str(count) for count in counts} == {rows}, f"各標籤的行數：{counts}"
+
+
+@then(parsers.re(r"比對結果的程式碼超出外框「(?P<px>\d+)」px$"))
+def _diff_overflow(ui, px):
+    codes = ui["page"].get_by_test_id("compare-result").locator(".diff-list code")
+    assert codes.count() > 0, "沒有比對結果，等於沒檢查到"
+    over = codes.evaluate_all(f"""els => Math.max(0, ...els.flatMap(el =>
+        ({ROWS})(el).map(row => Math.round(row.right - el.closest('li').getBoundingClientRect().right))))""")
+    assert str(over) == px
+
+
+@then(parsers.re(r"比對結果裡，換行後接續的部分比這一行的開頭多縮排「(?P<count>\d+)」格$"))
+def _hanging(ui, count):
+    # 一格的寬度，用這段程式碼自己開頭的空白量；只有一行（沒有換行）的不列入
+    codes = ui["page"].get_by_test_id("compare-result").locator(".diff-list code")
+    found = codes.evaluate_all(f"""els => els.map(el => {{
+        const rows = ({ROWS})(el), range = document.createRange();
+        range.setStart(el.firstChild, 0); range.setEnd(el.firstChild, 1);
+        const one = range.getBoundingClientRect().width;
+        return rows.slice(1).map(row => Math.round((row.left - rows[0].left) / one)); }})""")
+    assert found and all(found), f"程式碼沒有換行，等於沒檢查到：{found}"
+    assert {str(extra) for extras in found for extra in extras} == {count}, f"各段多縮排：{found}"
+
+
+@then(parsers.re(r"複製比對結果的「(?P<label>.+)」，內容和(?P<source>貼上|完成版)的第「(?P<line>\d+)」行一字不差$"))
+def _copy_from_result(ui, label, source, line):
+    page = ui["page"]
+    # 選取那一段再讀出選到的字，就是按複製會拿到的內容；不碰真的系統剪貼簿
+    copied = page.get_by_test_id("compare-result").evaluate("""(el, label) => {
+        const selection = window.getSelection(), found = [];
+        for (const name of el.querySelectorAll('.diff-label')) {
+          if (name.innerText.trim() !== label) continue;
+          selection.selectAllChildren(name.nextElementSibling);
+          // 選取的字會略過結尾的換行，所以連底層的文字也一起比
+          found.push(selection.toString(), name.nextElementSibling.textContent);
+        }
+        return found; }""", label)
+    answer = page.get_by_test_id("code-text").text_content().split("\n")
+    expected = {"貼上": ui["pasted_lines"], "完成版": answer}[source][int(line) - 1]
+    assert copied == [expected, expected]
+
+
+# ── 最後一步直接看得到預期輸出 ──
+
+def _step_output(ui):
+    return ui["page"].get_by_test_id("step-panel").get_by_test_id("step-output")
+
+
+@when(parsers.re(r"點開「(?P<label>看預期輸出（.+）)」$"))
+def _open_output(ui, label):
+    _step_output(ui).locator("summary").get_by_text(label, exact=True).click()
+
+
+@then(parsers.re(r"這一步的預期輸出第一行是「(?P<line>.+)」$"))
+def _step_output_first(ui, line):
+    shown = _step_output(ui).locator('[data-testid="output"]:visible').all_inner_texts()
+    assert [text.split("\n")[0] for text in shown] == [line]
+
+
+@then(parsers.re(r"這一步的預期輸出是(?P<state>展開|收合)的$"))
+def _step_output_state(ui, state):
+    box = _step_output(ui)
+    assert box.count() == 1, "這一步沒有預期輸出"
+    assert box.get_by_test_id("output").is_visible() is (state == "展開")
+
+
+# ── 較矮的手機 ──
+
+@then(parsers.re(r"這個提示被其他東西蓋住的地方有「(?P<count>\d+)」處$"))
+def _notice_covered(ui, count):
+    _wait_scroll(ui["page"])
+    notice = ui["page"].locator('[role="status"]:visible p').filter(has_text=ui["notice"])
+    assert notice.count() == 1, f"「{ui['notice']}」應該剛好出現一次"
+    # 在提示上取 5 × 3 個點，看每個點最上面的是不是提示自己
+    covered = notice.evaluate("""el => {
+        const box = el.getBoundingClientRect(), own = el.closest('[role="status"]');
+        const at = (x, y) => document.elementFromPoint(box.left + box.width * x, box.top + box.height * y);
+        return [0.02, 0.25, 0.5, 0.75, 0.98].flatMap(x => [0.05, 0.5, 0.95].map(y => at(x, y)))
+          .filter(top => !own.contains(top)).length; }""")
+    assert str(covered) == count

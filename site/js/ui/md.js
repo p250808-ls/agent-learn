@@ -65,11 +65,16 @@ function cells(line) {
 }
 
 // 第一列是標題，第二列是「---」分隔線，之後是內容
-function table(rows) {
+// cards：手機太窄、表格會擠壞時，改成一列一張卡片，每格前面寫欄位名稱
+export function table(rows, label = T.table, cards = false) {
   const [head, , ...body] = rows;
+  if (cards) {
+    return h("ul", { class: "cards", testid: "cards", "aria-label": label }, body.map((row) =>
+      h("li", {}, h("dl", {}, row.map((text, i) => [h("dt", {}, inline(head[i])), h("dd", {}, inline(text))])))));
+  }
   return h(
     "div",
-    { class: "table-wrap", tabindex: "0", role: "region", "aria-label": T.table },
+    { class: "table-wrap", tabindex: "0", role: "region", "aria-label": label },
     h(
       "table",
       {},
