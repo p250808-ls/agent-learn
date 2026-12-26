@@ -907,7 +907,7 @@ def _notice_without(ui, text):
 
 # ── 用鍵盤操作 ──
 
-CODE_ITEMS = {"看程式碼": "code-toggle", "程式碼": "code-text", "複製": "copy"}
+CODE_ITEMS = {"看程式碼": "code-toggle", "程式碼": "code-text", "複製": "copy", "預期輸出": "output"}
 
 
 @when(parsers.re(r"用 Tab 移到程式碼框的「(?P<item>.+)」$"))
