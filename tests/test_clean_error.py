@@ -236,6 +236,9 @@ LONG_TEXTS = {
     "反斜線": "\\", "引號": "'", "網址": "https://a:b", "網址參數": "?key=", "名稱": "password", "名稱和等號": "token=",
     "JWT 開頭": "-eyJaaaaaaaaa", "私鑰開頭": "-----BEGIN PRIVATE KEY-----", "金鑰開頭": "sk-", "Cookie": "Cookie: a=",
     "空格": " ", "個人資料夾": "/home/amy/aa bb ",
+    # 中間沒有空格的，要另外測：有空格的例子會剛好避開最慢的情況
+    "檔案接逗號": "/home/amy/x.py,", "檔案接換行符號": "/home/amy/x.py\\n", "橫線接資料夾": "-/home/amy/",
+    "個人資料夾黏在一起": "/home/amy",
 }
 
 
@@ -248,3 +251,34 @@ def test_很長的錯誤訊息不會卡住(piece):
     took = time.perf_counter() - began
     assert secret not in result
     assert took < 5, f"{LONG} 個字花了 {took:.1f} 秒"
+
+
+# ── 超過 200 個字的路徑：規則每次最多往後看 200 個字，更長的也不可以漏 ──
+
+@pytest.mark.parametrize("home", ["C:\\Users\\amy", "/home/amy", "C:\\Users\\amy 小明", "/home/amy 小明"],
+                         ids=["Windows", "Linux", "Windows 有空格", "Linux 有空格"])
+@pytest.mark.parametrize("folders", [["abcdefghi"] * 40, ["a" * 250], ["我的 專案"] * 60, ["v1.2"] * 60],
+                         ids=["很多層", "一層就很長", "有空格", "有小數點"])
+def test_超過200個字的路徑_使用者名稱和金鑰都不會漏(home, folders):
+    secret = "sk-" + "ant-" + FAKE_BODY
+    slash = "\\" if "\\" in home else "/"
+    folder = slash.join([home, *folders])
+    assert len(folder) > 200
+    result = clean(f"找不到 {folder}{slash}main.py 請重試", {"HOME": home})
+    assert result == "找不到 …/main.py 請重試"
+    # 金鑰放在路徑中間、最後面和後面的文字裡
+    for text in (f"{folder}{slash}{secret}{slash}main.py 請重試", f"{folder}{slash}{secret} 請重試",
+                 f"{folder}{slash}main.py {secret} 請重試", f"{folder}{slash}main.py?api_key={FAKE_BODY} 請重試"):
+        result = clean(f"找不到 {text}", {"HOME": home})
+        assert not [word for word in ("amy", "小明", secret, FAKE_BODY) if word in result]
+        assert result.startswith("找不到 …") and result.endswith("請重試")
+
+
+@pytest.mark.parametrize("home", ["C:\\Users\\amy", "/home/amy"], ids=["Windows", "Linux"])
+def test_檔名超過200個字_使用者名稱和金鑰都不會漏(home):
+    secret = "sk-" + "ant-" + FAKE_BODY
+    slash = "\\" if "\\" in home else "/"
+    result = clean(f"找不到 {home}{slash}{'a' * 250}.py 金鑰 {secret} 和/或 {home}{slash}main.py 請重試",
+                   {"HOME": home})
+    assert not [word for word in ("amy", secret, FAKE_BODY) if word in result]
+    assert result.startswith("找不到 …") and result.endswith("…/main.py 請重試")
