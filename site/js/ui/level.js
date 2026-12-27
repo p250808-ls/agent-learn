@@ -4,7 +4,7 @@ import {
   clampStep, getLevel, levelOutput, loadCourse, problemFolded, restartFile, restartLabel, SECTIONS, showsOutput,
   stepCode, stepEdits,
 } from "../rules/course.js";
-import { diffLines, indentOf } from "../rules/diff.js";
+import { diffLines, indentOf, isBlank } from "../rules/diff.js";
 import * as P from "../rules/progress.js";
 import { keepWork, NO_WORK } from "../rules/work.js";
 import { loadState, saveState } from "../store.js";
@@ -58,7 +58,33 @@ function go({ step = app.step, view = "step", focus = null } = {}) {
 
 // ── 頁首 ──
 
-function header() {
+// 手機的第二、三行：關卡名稱和步驟數、針腳。還沒做好的關卡沒有 level，只放名稱
+function barLevel(level, title) {
+  if (!MOBILE.matches) return null;
+  const name = h("h1", { class: "bar-title", testid: "level-title" }, title);
+  if (!level) return h("div", { class: "bar-level" }, name);
+  const total = level.steps.length;
+  const current = app.view === "step" ? app.step : null;
+  const done = P.doneCount(app.state, theme(), app.n, total);
+  const spoken = current
+    ? T.spokenStep(current, total, done, P.isDone(app.state, theme(), app.n, current))
+    : T.spokenDone(total, done);
+  const each = Math.max(1, Math.round(16 / total));   // 每一步縫幾針：4 步的關卡 4 針，7 步的 2 針
+  const segment = (state) => h("span", { class: `segment is-${state}` },
+    Array.from({ length: state === "todo" ? each * 2 : each }, () => h("span")));   // 針孔比針短，放兩倍
+  return h(
+    "div",
+    { class: "bar-level" },
+    h("div", { class: "bar-row" }, name, current
+      ? h("span", { class: "bar-count", testid: "step-count", "aria-hidden": "true" }, T.stepCount(current, total))
+      : null),
+    h("p", { class: "spoken" }, spoken),
+    h("div", { class: "bar-stitches", testid: "stitches", "aria-hidden": "true" },
+      P.stitchStates(app.state, theme(), app.n, total, current).map(segment)),
+  );
+}
+
+function header(level, title) {
   const select = h(
     "select",
     { testid: "theme-select", id: "theme-select" },
@@ -81,10 +107,16 @@ function header() {
       h("label", { class: "bar-theme", for: "theme-select" }, T.theme),
       select,
     ),
+    barLevel(level, title),
   );
 }
 
 // ── 左欄 ──
+
+// 關卡名稱：手機放在深色橫條裡，其他寬度放在內容這邊
+function sideTitle(title) {
+  return MOBILE.matches ? null : h("h1", { class: "side-title", testid: "level-title" }, title);
+}
 
 function sideNav(level) {
   const items = level.steps.map((s) => {
@@ -113,7 +145,7 @@ function sideNav(level) {
     "aside",
     { class: "side" },
     h("p", { class: "side-of" }, T.levelOf(app.n, 8)),
-    h("h1", { class: "side-title", testid: "level-title" }, T.levelTitle(app.n, level.title)),
+    sideTitle(T.levelTitle(app.n, level.title)),
     h("nav", { "aria-label": T.steps, testid: "step-nav", class: "step-nav" }, h("ol", {}, items)),
     h(
       "nav",
@@ -248,6 +280,10 @@ function lostBox(level, step, code) {
     const result = h("div", { testid: "compare-result", class: "compare-result" });
     const showResult = (text) => {
       clear(result);
+      if (isBlank(text)) {
+        append(result, [h("p", { role: "status" }, T.compareBlank)]);
+        return;
+      }
       const diff = diffLines(text, code);
       if (diff.length === 0) {
         append(result, [h("p", { role: "status" }, T.compareSame)]);
@@ -493,13 +529,13 @@ function mobileBar(level) {
 // ── 整頁 ──
 
 function notBuilt(root) {
-  const title = app.course.titles[String(app.n)] || MAP[app.n - 1]?.name || "";
+  const title = `${T.levelLabel(app.n)}：${app.course.titles[String(app.n)] || MAP[app.n - 1]?.name || ""}`;
   append(root, [
-    header(),
+    header(null, title),
     h(
       "main",
       { class: "page", "data-ready": "" },
-      h("h1", { testid: "level-title", class: "side-title" }, `${T.levelLabel(app.n)}：${title}`),
+      sideTitle(title),
       h("p", { role: "status" }, T.notBuilt),
       h("p", {}, h("a", { href: T.textbookUrl }, T.textbook), "　", h("a", { href: "./#map" }, T.allLevels)),
     ),
@@ -544,7 +580,7 @@ function render() {
     app.notices.map((text) => h("p", {}, text)));
   app.notices = [];
   append(root, [
-    header(),
+    header(level, T.levelTitle(app.n, level.title)),
     h(
       "main",
       { class: "page level", "data-ready": "" },
@@ -556,7 +592,6 @@ function render() {
         h(
           "div",
           { class: "content" },
-          h("p", { class: "step-count", testid: "step-count" }, T.stepCount(app.step, level.steps.length)),
           app.view === "step" ? problemBox(level) : null,
           notices,
           views[app.view](level),
