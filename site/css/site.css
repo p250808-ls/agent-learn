@@ -114,7 +114,7 @@ h2[tabindex="-1"]:focus { outline: none; }
 .bar { background: var(--c-navy); color: var(--c-white); }
 .bar-inner { max-width: 1200px; margin: 0 auto; padding: 10px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .bar-brand { color: var(--c-white); text-decoration: none; font-family: var(--f-serif); font-weight: 700; font-size: 20px; padding: 6px 0; }
-.bar-link { color: #D6E6F0; font-size: 16px; padding: 8px 0; margin-right: auto; }
+.bar-link { color: var(--c-bar-text); font-size: 16px; padding: 8px 0; margin-right: auto; }
 .bar a:hover { color: var(--c-white); }
 .bar-theme { font-size: 16px; }
 .bar select {
@@ -148,7 +148,6 @@ h2[tabindex="-1"]:focus { outline: none; }
 }
 .content { flex: 999 1 560px; min-width: 0; }
 .problem { margin: 0 0 28px; padding: 18px 22px; background: var(--c-tint); border-radius: var(--r-card); }
-.step-count { display: none; }
 .step-panel h2, .view-panel h2 {
   margin: 0 0 10px; font-family: var(--f-serif); font-weight: 700; font-size: 25px; line-height: 1.45; color: var(--c-navy);
 }
@@ -226,13 +225,28 @@ th { background: var(--c-tint); }
 @media (max-width: 599px) {
   body { font-size: 16px; }
   .page { padding: 20px 20px 120px; }
-  .bar-inner { padding: 8px 20px; }
-  .bar-brand { display: none; }
-  .side-of, .step-nav, .side-links { display: none; }
-  .side-title { font-size: 20px; margin-bottom: 4px; }
+  .bar-brand, .side { display: none; }
   .layout { gap: 8px; }
-  .step-count { display: block; margin: 0 0 8px; color: var(--c-dull); font-size: 15px; }
   .step-panel h2 { font-size: 22px; }
+
+  /* 深色橫條：第一行所有關卡和主題，第二行關卡名稱和步驟數，第三行針腳 */
+  .bar { padding: 10px 20px 14px; }
+  .bar-inner { padding: 0; }
+  .bar-link { color: var(--c-white); }
+  .level { padding-top: 22px; }
+  .bar-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  /* 名稱放不下就換行；balance 讓兩行差不多長，不會只剩一個字掉到第二行 */
+  .bar-title { margin: 2px 0 8px; font-family: var(--f-serif); font-weight: 700; font-size: 20px; line-height: 1.5; text-wrap: balance; }
+  .bar-count { flex: none; font-size: 15px; color: var(--c-bar-text); }
+  .bar-stitches, .segment { display: flex; align-items: center; gap: 5px; }
+  .bar-stitches { height: 8px; }
+  .segment { flex: 1; min-width: 0; justify-content: space-around; }   /* 每一步一樣寬，圓點不可以把針擠短 */
+  .segment span { flex: 1; height: 5px; border-radius: 3px; background: var(--c-bar-done); }
+  .segment.is-current span { background: var(--c-yamabuki); }
+  .segment.is-todo { gap: 0; }
+  .segment.is-todo span { flex: none; width: 5px; background: var(--c-bar-todo); }
+  /* 只給螢幕閱讀器讀的文字，畫面上看不到 */
+  .spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .explain { margin: 18px 0 0; }
   .explain h3 { font-size: 17px; }
   .codebox { margin-top: 18px; }

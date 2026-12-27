@@ -15,6 +15,9 @@
   --c-current-bg: #FCEBC2;
   --c-current-text: #7A5200;
   --c-current-stitch: #E09A00;
+  --c-bar-text: #D6E6F0;  /* 深色橫條上的次要文字 */
+  --c-bar-done: #9CC7DF;  /* 深色橫條上的針腳：已完成 */
+  --c-bar-todo: #7C94A6;  /* 深色橫條上的針腳：還沒做 */
   --c-code-bg: #10273B;
   --c-code-head: #1B3A54;
   --c-code-text: #EAF2F7;

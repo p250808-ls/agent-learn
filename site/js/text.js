@@ -36,6 +36,9 @@ export const T = {
   here: "目前在這裡",
   stepTitle: (m, name) => `步驟 ${m}：${name}`,
   stepCount: (m, total) => `步驟 ${m}/${total}`,
+  // 手機深色橫條給螢幕閱讀器的文字；針腳和「步驟 2/4」不另外讀
+  spokenStep: (m, total, done, ticked) => `步驟 ${m}${ticked ? "（已完成）" : ""}，共 ${total} 步。已完成 ${done} 步`,
+  spokenDone: (total, done) => `已完成 ${done} 步，共 ${total} 步`,
   steps: "本關步驟",
   stepDone: "完成",
   doneNext: "完成，下一步",
@@ -84,6 +87,7 @@ export const T = {
   compareLabel: "貼上你的檔案內容",
   compareButton: "比對",
   compareNone: "這一步沒有程式碼可以比對。請對照「做完應該看到什麼」。",
+  compareBlank: "還沒貼上程式碼",
   compareSame: "和完成版完全相同。",
   compareDiff: (n) => `有 ${n} 個地方和完成版不同：`,
   diffKind: {

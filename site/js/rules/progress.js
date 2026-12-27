@@ -71,6 +71,22 @@ export function setChecked(state, theme, level, index, on) {
   });
 }
 
+/** 這一關完成了幾步。 */
+export function doneCount(state, theme, level, total) {
+  return stitchStates(state, theme, level, total, null).filter((s) => s === "done").length;
+}
+
+/**
+ * 針腳進度：每一步是 current（現在這一步）、done（已完成）或 todo（還沒做）。
+ * 現在這一步打勾後還是 current，才看得出人在哪裡；看其他內容時沒有「現在這一步」，current 傳 null。
+ */
+export function stitchStates(state, theme, level, total, current) {
+  return Array.from({ length: total }, (_, i) => {
+    if (i + 1 === current) return "current";
+    return isDone(state, theme, level, i + 1) ? "done" : "todo";
+  });
+}
+
 /** 關卡地圖的標示：全部步驟都打勾是「完成」，上次停在這一關是「進行中」，其他沒有標示。 */
 export function levelStatus(state, theme, level, stepCount) {
   const done = themeData(state, theme).done[level] || [];

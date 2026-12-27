@@ -1156,3 +1156,125 @@ def _notice_covered(ui, count):
         return [0.02, 0.25, 0.5, 0.75, 0.98].flatMap(x => [0.05, 0.5, 0.95].map(y => at(x, y)))
           .filter(top => !own.contains(top)).length; }""")
     assert str(covered) == count
+
+
+# ── 手機：深色橫條 ──
+
+# 深色橫條裡看得到的東西，依畫面上的位置分成一行一行；主題選單和「主題」兩個字合在一起算，看不到選單就不算
+BAR_ROWS = """() => {
+  const box = el => el.getBoundingClientRect();
+  const seen = el => el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+    && box(el).width > 1 && box(el).height > 1;
+  const items = [];
+  for (const el of document.querySelectorAll('.bar *')) {
+    const own = [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
+    if (!own || el.closest('select') || !seen(el)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    let { top, bottom, left } = range.getBoundingClientRect();
+    if (el.tagName === 'LABEL') {
+      if (!el.control || !seen(el.control)) continue;
+      top = Math.min(top, box(el.control).top);
+      bottom = Math.max(bottom, box(el.control).bottom);
+    }
+    items.push({ text: el.innerText.trim(), top, bottom, left });
+  }
+  for (const el of document.querySelectorAll('.bar [data-testid="stitches"]'))
+    if (seen(el)) items.push({ text: '針腳', top: box(el).top, bottom: box(el).bottom, left: box(el).left });
+  const rows = [];
+  for (const item of items.sort((a, b) => a.top - b.top)) {
+    const row = rows.find(r => item.top < r.bottom && item.bottom > r.top);
+    if (!row) { rows.push({ top: item.top, bottom: item.bottom, items: [item] }); continue; }
+    row.items.push(item);
+    row.bottom = Math.max(row.bottom, item.bottom);
+  }
+  return rows.map(r => r.items.sort((a, b) => a.left - b.left).map(i => i.text).join('、'));
+}"""
+ROW_NUMBER = {"一": 0, "二": 1, "三": 2}
+# 針腳看起來是哪一種：看畫出來的顏色和形狀，不看程式裡寫的狀態；顏色照 docs/UX設計.md 第 7 節
+STITCH_LOOKS = {("rgb(156, 199, 223)", "長"): "已完成", ("rgb(242, 193, 78)", "長"): "現在",
+                ("rgb(124, 148, 166)", "圓點"): "還沒做"}
+
+
+@given(parsers.re(r"第「(?P<n>\d+)」關打勾的步驟是「(?P<steps>.+)」$"))
+def _given_ticked(ui, n, steps):
+    for m in [] if steps == "沒有" else steps.split("、"):
+        _go(ui, f"/level.html?n={n}&step={m}")
+        # 手機的按鈕是「完成」，電腦是「完成，下一步」
+        ui["page"].get_by_role("button", name=re.compile("^完成(，下一步)?$")).click()
+
+
+@then(parsers.re(r"深色橫條第(?P<number>一|二|三)行是「(?P<text>.+)」$"))
+def _bar_row(ui, number, text):
+    rows = ui["page"].evaluate(BAR_ROWS)
+    assert rows[ROW_NUMBER[number]:][:1] == [text], f"深色橫條現在是 {rows}"
+
+
+@then(parsers.re(r"深色橫條有「(?P<count>\d+)」行$"))
+def _bar_row_count(ui, count):
+    rows = ui["page"].evaluate(BAR_ROWS)
+    assert str(len(rows)) == count, f"深色橫條現在是 {rows}"
+
+
+@then(parsers.re(r"關卡名稱在整頁出現「(?P<count>\d+)」次$"))
+def _title_once(ui, count):
+    title = ui["page"].get_by_test_id("level-title").first.inner_text().strip()
+    assert title, "找不到關卡名稱"
+    assert str(ui["page"].locator("body").inner_text().count(title)) == count
+
+
+@then(parsers.re(r"針腳依序是「(?P<states>.+)」$"))
+def _stitch_states(ui, states):
+    segments = ui["page"].locator('[data-testid="stitches"]:visible > *').evaluate_all("""segments =>
+        segments.map(segment => [...segment.children].map(stitch => {
+          const { width, height } = stitch.getBoundingClientRect();
+          return [getComputedStyle(stitch).backgroundColor, width > height * 1.5 ? '長' : '圓點']; }))""")
+    shown = []
+    for segment in segments:
+        looks = {STITCH_LOOKS.get(tuple(stitch), f"看不出來{stitch}") for stitch in segment}
+        shown.append("和".join(sorted(looks)) or "空的")
+    assert "、".join(shown) == states
+
+
+@then(parsers.re(r"深色橫條裡的針腳有「(?P<count>\d+)」段$"))
+def _stitch_count(ui, count):
+    assert str(ui["page"].locator('.bar [data-testid="stitches"] > *').count()) == count
+
+
+@then(parsers.re(r"螢幕閱讀器把進度讀成「(?P<text>.+)」$"))
+def _progress_spoken(ui, text):
+    # 瀏覽器給螢幕閱讀器的內容：深色橫條裡連結、標題、選單以外的文字，應該只有這一句
+    lines = ui["page"].locator(".bar").aria_snapshot().splitlines()
+    spoken = [m.group(1).strip('"') for line in lines if (m := re.match(r"\s*- (?:paragraph|text|img)[: ]+(.+)", line))]
+    assert [words for words in spoken if words != "主題"] == [text], f"讀到的是 {lines}"
+
+
+@then(parsers.re(r"關卡名稱被切掉「(?P<px>\d+)」px$"))
+def _title_cut(ui, px):
+    cut = ui["page"].locator('.bar [data-testid="level-title"]:visible').evaluate_all("""els => els.map(el => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const words = text.getBoundingClientRect(), bar = el.closest('.bar').getBoundingClientRect();
+        return Math.ceil(Math.max(0, el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight,
+          words.right - innerWidth, -words.left, words.bottom - bar.bottom, bar.top - words.top)); })""")
+    assert [str(value) for value in cut] == [px]
+
+
+@then(parsers.re(r"關卡名稱和步驟數重疊「(?P<px>\d+)」px$"))
+def _title_overlap(ui, px):
+    overlap = ui["page"].evaluate("""() => {
+        const words = id => [...document.querySelectorAll(`.bar [data-testid="${id}"]`)].flatMap(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()]; });
+        const title = words('level-title'), count = words('step-count');
+        if (!title.length || !count.length) return '找不到關卡名稱或步驟數';
+        return Math.ceil(Math.max(0, ...title.flatMap(a => count.map(b =>
+          a.top < b.bottom && b.top < a.bottom ? Math.min(a.right, b.right) - Math.max(a.left, b.left) : 0)))); }""")
+    assert str(overlap) == px
+
+
+@then(parsers.re(r"比對結果只寫「(?P<text>.+)」$"))
+def _result_only(ui, text):
+    shown = ui["page"].locator('[data-testid="compare-result"]:visible').all_inner_texts()
+    assert [words.strip() for words in shown] == [text]

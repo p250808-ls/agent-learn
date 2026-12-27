@@ -1,9 +1,12 @@
 // 規則：「比對這一步」比較使用者貼上的內容和完成版。只在瀏覽器裡算，不上傳。
 // 先把兩邊一樣的行對齊，再找不同：漏寫一行時，後面的行不會跟著變成「不同」。
 
+/** 還沒貼上任何東西：完全沒有字，或只有空白的行。 */
+export function isBlank(text) {
+  return !text.trim();
+}
+
 function lines(text) {
-  // 完全空白等於沒有任何一行
-  if (!text.trim()) return [];
   // 統一換行符號，並忽略檔案最後多出來的空行
   return text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
 }
