@@ -253,9 +253,11 @@ function outputBody(level) {
 // ── 我跟丟了 ──
 
 // 比對結果的一行。換行後接續的部分用樣式縮排，不加任何字，複製時才不會多出東西
+// 開頭的空白和 Tab 另外包起來，寬度才能照樣式固定
 function diffSide(label, line) {
   if (line === null) return null;
-  const code = h("code", {}, line);
+  const lead = line.match(/^[ \t]*/)[0];
+  const code = h("code", {}, lead ? h("span", { class: "diff-lead" }, lead) : null, line.slice(lead.length));
   code.style.setProperty("--indent", String(indentOf(line)));
   return [h("span", { class: "diff-label" }, label), line.trim() ? code : h("span", { class: "diff-blank" }, T.blankLine)];
 }

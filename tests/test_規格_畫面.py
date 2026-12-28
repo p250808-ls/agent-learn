@@ -991,10 +991,17 @@ def _typo(line):
     raise ValueError(f"這一行沒辦法打錯字：{line!r}")
 
 
+def _reindent(line, lead):
+    """把這一行開頭的空白換成 lead。"""
+    return lead + line.lstrip(" \t")
+
+
 # 每一種改法：把完成版的那一行換成哪幾行
 CHANGES = [
     (r"漏掉第「(\d+)」行", lambda line: []),
     (r"第「(\d+)」行打錯字", lambda line: [_typo(line)]),
+    (r"第「(\d+)」行打錯字並改成縮排「(\d+)」格", lambda line, n: [_reindent(_typo(line), " " * int(n))]),
+    (r"第「(\d+)」行打錯字並改成縮排「(\d+)」個 Tab", lambda line, n: [_reindent(_typo(line), "\t" * int(n))]),
     (r"第「(\d+)」行少了開頭的空格", lambda line: [line.lstrip(" ")]),
     (r"第「(\d+)」行重複寫了兩次", lambda line: [line, line]),
     (r"在第「(\d+)」行後面多一行空白", lambda line: [line, ""]),
@@ -1096,12 +1103,12 @@ def _diff_overflow(ui, px):
 
 @then(parsers.re(r"比對結果裡，換行後接續的部分比這一行的開頭多縮排「(?P<count>\d+)」格$"))
 def _hanging(ui, count):
-    # 一格的寬度，用這段程式碼自己開頭的空白量；只有一行（沒有換行）的不列入
+    # 一格的寬度，用這段程式碼的字體量「0」有多寬（開頭可能是 Tab，不能拿來量）；只有一行（沒有換行）的不列入
     codes = ui["page"].get_by_test_id("compare-result").locator(".diff-list code")
     found = codes.evaluate_all(f"""els => els.map(el => {{
-        const rows = ({ROWS})(el), range = document.createRange();
-        range.setStart(el.firstChild, 0); range.setEnd(el.firstChild, 1);
-        const one = range.getBoundingClientRect().width;
+        const rows = ({ROWS})(el), pen = document.createElement('canvas').getContext('2d');
+        pen.font = getComputedStyle(el).font;
+        const one = pen.measureText('0').width;
         return rows.slice(1).map(row => Math.round((row.left - rows[0].left) / one)); }})""")
     assert found and all(found), f"程式碼沒有換行，等於沒檢查到：{found}"
     assert {str(extra) for extras in found for extra in extras} == {count}, f"各段多縮排：{found}"
