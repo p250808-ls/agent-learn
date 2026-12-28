@@ -19,7 +19,7 @@ SCREENS = {"電腦": (1280, 800), "窄螢幕": (700, 900), "手機": (375, 812),
            "手機，高 667": (375, 667), "手機，高 568": (320, 568)}
 PAGES = {"首頁": "/", "第 1 關": "/level.html?n=1", "第 2 關": "/level.html?n=2", "第 3 關": "/level.html?n=3",
          "第 4 關": "/level.html?n=4", "第 5 關": "/level.html?n=5",
-         "第 6 關": "/level.html?n=6"}
+         "第 6 關": "/level.html?n=6", "第 7 關": "/level.html?n=7"}
 # axe 的嚴重程度：嚴重 = critical、重大 = serious
 IMPACTS = {"嚴重": "critical", "重大": "serious"}
 
@@ -146,7 +146,7 @@ def _open_step(ui, n, m):
     ui["opened_step"] = m  # 「剛才操作的那一步」：在打開時記下來，不事後看畫面停在哪一步
 
 
-@when(parsers.re(r"打開第「(?P<n>\d+)」關的(?P<part>程式在做什麼|完成檢查|常見錯誤|小挑戰)$"))
+@when(parsers.re(r"打開第「(?P<n>\d+)」關的(?P<part>程式在做什麼|完成檢查|動手弄壞它|常見錯誤|小挑戰)$"))
 def _open_part(ui, n, part):
     _go(ui, f"/level.html?n={n}")
     _click(ui, part)
@@ -491,6 +491,13 @@ def _explain_table(ui, title, rows):
     panel = _explain(ui)
     assert panel.locator("h2").inner_text().strip() == title
     assert panel.get_by_test_id("explain-body").locator("table tbody tr").count() == int(rows)
+
+
+# ── 動手弄壞它 ──
+
+@then(parsers.re(r"「動手弄壞它」裡有「(?P<text>.+)」$"))
+def _break_text(ui, text):
+    assert text in ui["page"].get_by_test_id("break").inner_text()
 
 
 # ── 清單、表格下方的說明 ──

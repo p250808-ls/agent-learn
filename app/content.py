@@ -10,7 +10,7 @@ TEXTBOOK = "docs/專案一逐關教材.md"
 # 讀檔一律用 UTF-8。寫成 "UTF-8"（大寫）意思完全一樣、任何測試都分不出來，所以這一行不做變異測試（使用者同意）
 ENCODING = "utf-8"  # pragma: no mutate
 THEMES = {"電商": "shop", "軟體公司": "software"}
-BUILT = (1, 2, 3, 4, 5, 6)  # 已經做成網頁的關卡
+BUILT = (1, 2, 3, 4, 5, 6, 7)  # 已經做成網頁的關卡
 PACK = ("agent-lab/.env.example", "agent-lab/mock_server.py", "agent-lab/requirements.txt")
 
 LEVEL_HEADING = re.compile(r"^## 第 (\d+) 關：(.+)$", re.M)
@@ -116,6 +116,7 @@ class Level:
     output_after: str = ""
     checks: list[str] = field(default_factory=list)
     checks_note: str = ""
+    break_it: str = ""   # 動手弄壞它：只有部分關卡才有
     errors: list[dict] = field(default_factory=list)
     errors_note: str = ""
     challenge: str = ""
@@ -125,12 +126,15 @@ class Level:
         return self.steps[number - 1]
 
     def to_dict(self) -> dict:
-        return {"number": self.number, "title": self.title, "problem": self.problem,
+        data = {"number": self.number, "title": self.title, "problem": self.problem,
                 "steps": [s.to_dict() for s in self.steps], "explain": self.explain, "output": self.output,
                 "output_before": self.output_before, "output_after": self.output_after,
                 "checks": self.checks, "checks_note": self.checks_note,
                 "errors": self.errors, "errors_note": self.errors_note,
                 "challenge": self.challenge, "hints": self.hints}
+        if self.break_it:   # 教材沒寫「動手弄壞它」的關卡，不放這一項
+            data["break_it"] = self.break_it
+        return data
 
 
 def _items(text: str) -> list[tuple[int, str]]:
@@ -168,6 +172,7 @@ def _level(number: int, title: str, text: str) -> Level:
     level.output_before, level.output, level.output_after = _output(sec["預期輸出"])
     level.checks = re.findall(r"^- \[ \] (.+)$", sec["做到這裡才算完成"], re.M)
     level.checks_note = _below(sec["做到這裡才算完成"], "- [ ] ")
+    level.break_it = sec.get("動手弄壞它", "")
     table = [line for line in sec["常見錯誤"].split("\n") if line.startswith("|")]
     rows = [line.removeprefix("| ").removesuffix(" |").split(" | ") for line in table[2:]]
     level.errors = [{"see": r[0], "cause": r[1], "fix": r[2]} for r in rows]

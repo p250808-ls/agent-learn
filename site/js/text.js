@@ -72,6 +72,7 @@ export const T = {
   checksTitle: "做到這裡才算完成",
   nextLevel: "下一關",
   checksLeft: (left, n) => `還有 ${left} 項沒勾。沒關係，再按一次「下一關」就會前往第 ${n} 關。`,
+  break: "動手弄壞它",
   errors: "常見錯誤",
   errorsHead: ["看到什麼", "原因", "怎麼解決"],
   challenge: "小挑戰",
