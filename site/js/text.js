@@ -1,6 +1,9 @@
 // 文案檔：按鈕、提示、錯誤訊息等介面文字都集中在這裡。
 // 教材內容（步驟、說明、程式碼）不放這裡，由 tools/build_site.py 從 docs/、software/、shop/ 產生。
 
+// 同一步要改好幾處時，前面加上是第幾處；只有一處就不寫
+const atPlace = (label, place, total) => (total === 1 ? label : `第 ${place} 處：${label}`);
+
 export const T = {
   site: "Agent 實戰",
   allLevels: "所有關卡",
@@ -50,12 +53,11 @@ export const T = {
   backToStep: "回到步驟",
   what: "這段在做什麼",
   see: "做完應該看到什麼",
-  showCode: (lines) => `看程式碼（${lines} 行）`,
+  showCode: (lines, place = 1, total = 1) => atPlace(`看程式碼（${lines} 行）`, place, total),
   command: "PowerShell 指令",
   copy: "複製",
   findLines: (lines, place, total) => {
-    const label = lines === 1 ? "找到這一行" : `找到這 ${lines} 行`;
-    return total === 1 ? label : `第 ${place} 處：${label}`;
+    return atPlace(lines === 1 ? "找到這一行" : `找到這 ${lines} 行`, place, total);
   },
   replaceWith: "換成",
   copied: "已複製",

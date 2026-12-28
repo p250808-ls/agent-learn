@@ -211,10 +211,11 @@ h2[tabindex="-1"]:focus { outline: none; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; background: var(--c-white); font-size: 16px; }
 th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--c-line); }
-th { background: var(--c-tint); }
+th { background: var(--c-tint); white-space: nowrap; }
 .hint { margin-top: 18px; padding: 16px 20px; background: var(--c-white); border-left: 4px solid var(--c-blue); border-radius: var(--r-card); }
 .hint h3 { margin: 0 0 4px; font-size: 17px; }
 .view-panel p { margin: 0 0 12px; }
+.view-panel .md-pre + p { margin-top: 16px; }   /* 黑框下面的說明，和框留一點距離 */
 
 /* 寬度小於 900px（和編輯器並排）：左欄收成上方的步驟列 */
 @media (max-width: 899px) {

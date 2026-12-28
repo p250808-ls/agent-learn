@@ -335,6 +335,12 @@ def _code_toggle(ui, label):
     assert ui["page"].get_by_test_id("code-toggle").inner_text().strip() == label
 
 
+@then(parsers.re(r"收合按鈕依序是「(?P<labels>.+)」$"))
+def _code_toggles(ui, labels):
+    shown = ui["page"].locator('[data-testid="code-toggle"]:visible').all_inner_texts()
+    assert "、".join(label.strip() for label in shown) == labels
+
+
 @then(parsers.re(r"程式碼框上方寫「(?P<text>.+)」"))
 def _code_head(ui, text):
     assert text in ui["page"].get_by_test_id("code-head").inner_text()
@@ -498,6 +504,13 @@ def _explain_table(ui, title, rows):
 @then(parsers.re(r"「動手弄壞它」裡有「(?P<text>.+)」$"))
 def _break_text(ui, text):
     assert text in ui["page"].get_by_test_id("break").inner_text()
+
+
+@then(parsers.re(r"黑框和下面說明的距離是「(?P<px>\d+)」px$"))
+def _box_gap(ui, px):
+    gaps = ui["page"].locator(".md-pre:visible").evaluate_all("""els => els.map(el =>
+        Math.round(el.nextElementSibling.getBoundingClientRect().top - el.getBoundingClientRect().bottom))""")
+    assert [str(gap) for gap in gaps] == [px]
 
 
 # ── 清單、表格下方的說明 ──
@@ -1092,6 +1105,14 @@ def _labels_one_row(ui, labels, rows):
     assert {str(count) for count in counts} == {rows}, f"各標籤的行數：{counts}"
 
 
+@then(parsers.re(r"表格標題「(?P<titles>.+)」都排成「(?P<rows>\d+)」行$"))
+def _table_titles(ui, titles, rows):
+    found = _explain(ui).get_by_test_id("explain-body").locator("th")
+    assert "、".join(text.strip() for text in found.all_inner_texts()) == titles
+    counts = found.evaluate_all(f"els => els.map({ROWS}).map(rows => rows.length)")
+    assert {str(count) for count in counts} == {rows}, f"各標題的行數：{counts}"
+
+
 @then(parsers.re(r"比對結果的程式碼超出外框「(?P<px>\d+)」px$"))
 def _diff_overflow(ui, px):
     codes = ui["page"].get_by_test_id("compare-result").locator(".diff-list code")
@@ -1112,6 +1133,18 @@ def _hanging(ui, count):
         return rows.slice(1).map(row => Math.round((row.left - rows[0].left) / one)); }})""")
     assert found and all(found), f"程式碼沒有換行，等於沒檢查到：{found}"
     assert {str(extra) for extras in found for extra in extras} == {count}, f"各段多縮排：{found}"
+
+
+@then(parsers.re(r"比對結果的「(?P<label>[^」]+)」，開頭空「(?P<count>\d+)」格$"))
+def _leading(ui, label, count):
+    # 從程式碼區塊的左邊，到第一行第一個看得到的字；一格的寬度用字體量「0」有多寬
+    found = ui["page"].get_by_test_id("compare-result").evaluate(f"""(root, label) =>
+        [...root.querySelectorAll('.diff-label')].filter(el => el.innerText.trim() === label).map(el => {{
+          const code = el.nextElementSibling, pen = document.createElement('canvas').getContext('2d');
+          pen.font = getComputedStyle(code).font;
+          const left = ({ROWS})(code)[0].left - code.getBoundingClientRect().left;
+          return Math.round(left / pen.measureText('0').width); }})""", label)
+    assert [str(cells) for cells in found] == [count]
 
 
 @then(parsers.re(r"複製比對結果的「(?P<label>.+)」，內容和(?P<source>貼上|完成版)的第「(?P<line>\d+)」行一字不差$"))
