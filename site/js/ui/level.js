@@ -1,7 +1,7 @@
 // 畫面：關卡頁。只負責顯示和接收操作；進度、比對、找步驟都呼叫 rules/。
 
 import {
-  clampStep, getLevel, levelOutput, loadCourse, problemFolded, restartFile, restartLabel, SECTIONS, showsOutput,
+  clampStep, getLevel, levelOutput, levelSections, loadCourse, problemFolded, restartFile, restartLabel, showsOutput,
   stepCode, stepEdits,
 } from "../rules/course.js";
 import { diffLines, indentOf, isBlank } from "../rules/diff.js";
@@ -150,7 +150,7 @@ function sideNav(level) {
     h(
       "nav",
       { "aria-label": T.more, class: "side-links" },
-      SECTIONS.map((view) =>
+      levelSections(level).map((view) =>
         h("button", { type: "button", class: "side-link", onclick: () => go({ view, focus: "view" }) }, T[view])),
     ),
   );
@@ -253,9 +253,11 @@ function outputBody(level) {
 // ── 我跟丟了 ──
 
 // 比對結果的一行。換行後接續的部分用樣式縮排，不加任何字，複製時才不會多出東西
+// 開頭的空白和 Tab 另外包起來，寬度才能照樣式固定
 function diffSide(label, line) {
   if (line === null) return null;
-  const code = h("code", {}, line);
+  const lead = line.match(/^[ \t]*/)[0];
+  const code = h("code", {}, lead ? h("span", { class: "diff-lead" }, lead) : null, line.slice(lead.length));
   code.style.setProperty("--indent", String(indentOf(line)));
   return [h("span", { class: "diff-label" }, label), line.trim() ? code : h("span", { class: "diff-blank" }, T.blankLine)];
 }
@@ -360,7 +362,7 @@ function lostBox(level, step, code) {
   );
 }
 
-// ── 完成檢查、常見錯誤、小挑戰 ──
+// ── 完成檢查、動手弄壞它、常見錯誤、小挑戰 ──
 
 function backButton() {
   return h("button", { type: "button", class: "btn-secondary", onclick: () => go({ focus: "step" }) }, T.backToStep);
@@ -412,6 +414,16 @@ function checksPanel(level) {
 // 清單、表格下方的說明；教材沒寫就不顯示
 function note(text, testid) {
   return text ? h("div", { class: "panel-note", testid }, blocks(text)) : null;
+}
+
+function breakPanel(level) {
+  return h(
+    "section",
+    { class: "view-panel", testid: "break", "aria-labelledby": "view-title" },
+    h("h2", { id: "view-title", tabindex: "-1" }, T.break),
+    blocks(level.break_it),
+    h("div", { class: "actions" }, backButton()),
+  );
 }
 
 function errorsPanel(level) {
@@ -494,7 +506,7 @@ function problemBox(level) {
 
 // ── 手機：頁面最下面的「本關其他內容」 ──
 
-function moreNav() {
+function moreNav(level) {
   if (!MOBILE.matches) return null;
   const row = (view) => {
     const current = view === app.view;
@@ -509,7 +521,7 @@ function moreNav() {
     "nav",
     { class: "more", testid: "more", "aria-labelledby": "more-title" },
     h("h2", { id: "more-title" }, T.more),
-    h("ul", {}, SECTIONS.map(row)),
+    h("ul", {}, levelSections(level).map(row)),
   );
 }
 
@@ -574,8 +586,8 @@ function render() {
   }
   document.title = `${T.levelTitle(app.n, level.title)}｜${T.site}`;
   save(P.setLast(app.state, theme(), app.n, app.step));
-  const views = { step: stepPanel, explain: explainPanel, checks: checksPanel, errors: errorsPanel,
-    challenge: challengePanel };
+  const views = { step: stepPanel, explain: explainPanel, checks: checksPanel, break: breakPanel,
+    errors: errorsPanel, challenge: challengePanel };
   const notices = h("div", { role: "status", testid: "notices", class: "notices", hidden: app.notices.length === 0 },
     app.notices.map((text) => h("p", {}, text)));
   app.notices = [];
@@ -595,7 +607,7 @@ function render() {
           app.view === "step" ? problemBox(level) : null,
           notices,
           views[app.view](level),
-          moreNav(),
+          moreNav(level),
         ),
       ),
       mobileBar(level),

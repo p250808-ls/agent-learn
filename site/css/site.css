@@ -191,12 +191,17 @@ h2[tabindex="-1"]:focus { outline: none; }
 }
 .diff-no { grid-column: 1 / -1; font-weight: 700; }
 .diff-label { color: var(--c-dull); font-size: 15px; }
-/* 太長就換行，接續的部分比這一行的開頭多縮排 2 格。最多 18 格（第 1～6 關教材最深縮排 16 格再加 2），
+/* 太長就換行，接續的部分比這一行的開頭多縮排 2 格。開頭最多空 18 格：教材最深 16 格，貼上的更深時仍看得出比較深。
    不可以用百分比：留白和往回縮會用不同的寬度計算，兩邊對不起來 */
 .diff-list code {
-  --hang: min(calc((var(--indent) + 2) * 1ch), 18ch);
+  --lead: calc(min(var(--indent), 18) * 1ch);
+  --hang: calc(var(--lead) + 2ch);
   display: block; padding: 0 0 0 var(--hang); text-indent: calc(-1 * var(--hang)); background: none;
-  white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+/* 這一行開頭的空白和 Tab：寬度固定，太深的部分藏起來，複製時還是原本的字 */
+.diff-lead {
+  display: inline-block; width: var(--lead); height: 1em; overflow: hidden; white-space: pre; text-indent: 0;
 }
 .diff-blank { color: var(--c-dull); }
 
@@ -206,10 +211,11 @@ h2[tabindex="-1"]:focus { outline: none; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; background: var(--c-white); font-size: 16px; }
 th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--c-line); }
-th { background: var(--c-tint); }
+th { background: var(--c-tint); white-space: nowrap; }
 .hint { margin-top: 18px; padding: 16px 20px; background: var(--c-white); border-left: 4px solid var(--c-blue); border-radius: var(--r-card); }
 .hint h3 { margin: 0 0 4px; font-size: 17px; }
 .view-panel p { margin: 0 0 12px; }
+.view-panel .md-pre + p { margin-top: 16px; }   /* 黑框下面的說明，和框留一點距離 */
 
 /* 寬度小於 900px（和編輯器並排）：左欄收成上方的步驟列 */
 @media (max-width: 899px) {

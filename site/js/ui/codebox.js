@@ -68,7 +68,7 @@ export function editBox({ step, old, code, place, total, open, notify }) {
   return h(
     "details",
     { class: "codebox", testid: "code", open },
-    h("summary", { class: "code-toggle", testid: "code-toggle" }, T.showCode(lineCount(code))),
+    h("summary", { class: "code-toggle", testid: "code-toggle" }, T.showCode(lineCount(code), place, total)),
     h(
       "div",
       { class: "code-head", testid: "code-head" },

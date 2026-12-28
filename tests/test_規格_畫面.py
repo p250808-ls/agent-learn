@@ -19,7 +19,7 @@ SCREENS = {"電腦": (1280, 800), "窄螢幕": (700, 900), "手機": (375, 812),
            "手機，高 667": (375, 667), "手機，高 568": (320, 568)}
 PAGES = {"首頁": "/", "第 1 關": "/level.html?n=1", "第 2 關": "/level.html?n=2", "第 3 關": "/level.html?n=3",
          "第 4 關": "/level.html?n=4", "第 5 關": "/level.html?n=5",
-         "第 6 關": "/level.html?n=6"}
+         "第 6 關": "/level.html?n=6", "第 7 關": "/level.html?n=7"}
 # axe 的嚴重程度：嚴重 = critical、重大 = serious
 IMPACTS = {"嚴重": "critical", "重大": "serious"}
 
@@ -146,7 +146,7 @@ def _open_step(ui, n, m):
     ui["opened_step"] = m  # 「剛才操作的那一步」：在打開時記下來，不事後看畫面停在哪一步
 
 
-@when(parsers.re(r"打開第「(?P<n>\d+)」關的(?P<part>程式在做什麼|完成檢查|常見錯誤|小挑戰)$"))
+@when(parsers.re(r"打開第「(?P<n>\d+)」關的(?P<part>程式在做什麼|完成檢查|動手弄壞它|常見錯誤|小挑戰)$"))
 def _open_part(ui, n, part):
     _go(ui, f"/level.html?n={n}")
     _click(ui, part)
@@ -335,6 +335,12 @@ def _code_toggle(ui, label):
     assert ui["page"].get_by_test_id("code-toggle").inner_text().strip() == label
 
 
+@then(parsers.re(r"收合按鈕依序是「(?P<labels>.+)」$"))
+def _code_toggles(ui, labels):
+    shown = ui["page"].locator('[data-testid="code-toggle"]:visible').all_inner_texts()
+    assert "、".join(label.strip() for label in shown) == labels
+
+
 @then(parsers.re(r"程式碼框上方寫「(?P<text>.+)」"))
 def _code_head(ui, text):
     assert text in ui["page"].get_by_test_id("code-head").inner_text()
@@ -491,6 +497,20 @@ def _explain_table(ui, title, rows):
     panel = _explain(ui)
     assert panel.locator("h2").inner_text().strip() == title
     assert panel.get_by_test_id("explain-body").locator("table tbody tr").count() == int(rows)
+
+
+# ── 動手弄壞它 ──
+
+@then(parsers.re(r"「動手弄壞它」裡有「(?P<text>.+)」$"))
+def _break_text(ui, text):
+    assert text in ui["page"].get_by_test_id("break").inner_text()
+
+
+@then(parsers.re(r"黑框和下面說明的距離是「(?P<px>\d+)」px$"))
+def _box_gap(ui, px):
+    gaps = ui["page"].locator(".md-pre:visible").evaluate_all("""els => els.map(el =>
+        Math.round(el.nextElementSibling.getBoundingClientRect().top - el.getBoundingClientRect().bottom))""")
+    assert [str(gap) for gap in gaps] == [px]
 
 
 # ── 清單、表格下方的說明 ──
@@ -984,10 +1004,17 @@ def _typo(line):
     raise ValueError(f"這一行沒辦法打錯字：{line!r}")
 
 
+def _reindent(line, lead):
+    """把這一行開頭的空白換成 lead。"""
+    return lead + line.lstrip(" \t")
+
+
 # 每一種改法：把完成版的那一行換成哪幾行
 CHANGES = [
     (r"漏掉第「(\d+)」行", lambda line: []),
     (r"第「(\d+)」行打錯字", lambda line: [_typo(line)]),
+    (r"第「(\d+)」行打錯字並改成縮排「(\d+)」格", lambda line, n: [_reindent(_typo(line), " " * int(n))]),
+    (r"第「(\d+)」行打錯字並改成縮排「(\d+)」個 Tab", lambda line, n: [_reindent(_typo(line), "\t" * int(n))]),
     (r"第「(\d+)」行少了開頭的空格", lambda line: [line.lstrip(" ")]),
     (r"第「(\d+)」行重複寫了兩次", lambda line: [line, line]),
     (r"在第「(\d+)」行後面多一行空白", lambda line: [line, ""]),
@@ -1078,6 +1105,14 @@ def _labels_one_row(ui, labels, rows):
     assert {str(count) for count in counts} == {rows}, f"各標籤的行數：{counts}"
 
 
+@then(parsers.re(r"表格標題「(?P<titles>.+)」都排成「(?P<rows>\d+)」行$"))
+def _table_titles(ui, titles, rows):
+    found = _explain(ui).get_by_test_id("explain-body").locator("th")
+    assert "、".join(text.strip() for text in found.all_inner_texts()) == titles
+    counts = found.evaluate_all(f"els => els.map({ROWS}).map(rows => rows.length)")
+    assert {str(count) for count in counts} == {rows}, f"各標題的行數：{counts}"
+
+
 @then(parsers.re(r"比對結果的程式碼超出外框「(?P<px>\d+)」px$"))
 def _diff_overflow(ui, px):
     codes = ui["page"].get_by_test_id("compare-result").locator(".diff-list code")
@@ -1089,15 +1124,27 @@ def _diff_overflow(ui, px):
 
 @then(parsers.re(r"比對結果裡，換行後接續的部分比這一行的開頭多縮排「(?P<count>\d+)」格$"))
 def _hanging(ui, count):
-    # 一格的寬度，用這段程式碼自己開頭的空白量；只有一行（沒有換行）的不列入
+    # 一格的寬度，用這段程式碼的字體量「0」有多寬（開頭可能是 Tab，不能拿來量）；只有一行（沒有換行）的不列入
     codes = ui["page"].get_by_test_id("compare-result").locator(".diff-list code")
     found = codes.evaluate_all(f"""els => els.map(el => {{
-        const rows = ({ROWS})(el), range = document.createRange();
-        range.setStart(el.firstChild, 0); range.setEnd(el.firstChild, 1);
-        const one = range.getBoundingClientRect().width;
+        const rows = ({ROWS})(el), pen = document.createElement('canvas').getContext('2d');
+        pen.font = getComputedStyle(el).font;
+        const one = pen.measureText('0').width;
         return rows.slice(1).map(row => Math.round((row.left - rows[0].left) / one)); }})""")
     assert found and all(found), f"程式碼沒有換行，等於沒檢查到：{found}"
     assert {str(extra) for extras in found for extra in extras} == {count}, f"各段多縮排：{found}"
+
+
+@then(parsers.re(r"比對結果的「(?P<label>[^」]+)」，開頭空「(?P<count>\d+)」格$"))
+def _leading(ui, label, count):
+    # 從程式碼區塊的左邊，到第一行第一個看得到的字；一格的寬度用字體量「0」有多寬
+    found = ui["page"].get_by_test_id("compare-result").evaluate(f"""(root, label) =>
+        [...root.querySelectorAll('.diff-label')].filter(el => el.innerText.trim() === label).map(el => {{
+          const code = el.nextElementSibling, pen = document.createElement('canvas').getContext('2d');
+          pen.font = getComputedStyle(code).font;
+          const left = ({ROWS})(code)[0].left - code.getBoundingClientRect().left;
+          return Math.round(left / pen.measureText('0').width); }})""", label)
+    assert [str(cells) for cells in found] == [count]
 
 
 @then(parsers.re(r"複製比對結果的「(?P<label>.+)」，內容和(?P<source>貼上|完成版)的第「(?P<line>\d+)」行一字不差$"))

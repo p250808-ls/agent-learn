@@ -19,6 +19,7 @@
       | 4    | 4      |
       | 5    | 3      |
       | 6    | 4      |
+      | 7    | 4      |
 
   場景大綱: 步驟名稱與說明來自教材
     當 讀取第「<關卡>」關的步驟「<步驟>」
@@ -43,6 +44,10 @@
       | 6    | 2    | 在 prompts.py 加第 4 條規則 | 要求 Claude 先查再回答 | 這一步還不用執行  |
       | 6    | 3    | 新增 try_tools.py | 先自己呼叫工具        | 這一步還不用執行             |
       | 6    | 4    | 執行 try_tools.py | 確認 Claude 只是「要求」使用工具 | 出現下面「預期輸出」的內容 |
+      | 7    | 1    | 換掉 llm.py      | 送出問題時附上工具說明書 | 這一步還不用執行           |
+      | 7    | 2    | 換掉 agent.py    | 這就是 Agent 迴圈      | 這一步還不用執行             |
+      | 7    | 3    | 改 main.py 的兩個地方 | 讓主程式改用新的 Agent 迴圈 | 這一步還不用執行   |
+      | 7    | 4    | 執行並問兩題     | 確認 Claude 會自己決定用工具 | 出現下面「預期輸出」的內容 |
 
   場景大綱: 程式碼框標出檔案路徑和改法
     當 讀取第「<關卡>」關的步驟「<步驟>」
@@ -66,6 +71,9 @@
       | 6    | 1    | my-agent/tools.py  | 新檔案   |
       | 6    | 2    | my-agent/prompts.py | 只改這幾行 |
       | 6    | 3    | my-agent/try_tools.py | 新檔案 |
+      | 7    | 1    | my-agent/llm.py    | 整份換掉 |
+      | 7    | 2    | my-agent/agent.py  | 整份換掉 |
+      | 7    | 3    | my-agent/main.py   | 只改這幾行 |
 
   場景大綱: 只有指令的步驟顯示 PowerShell 指令
     當 讀取第「<關卡>」關的步驟「<步驟>」
@@ -95,6 +103,8 @@
       | 電商     | 5    | 1    | shop/level5/llm.py       |
       | 電商     | 6    | 1    | shop/level6/tools.py     |
       | 軟體公司 | 6    | 3    | software/level6/try_tools.py |
+      | 電商     | 7    | 1    | shop/level7/llm.py       |
+      | 軟體公司 | 7    | 2    | software/level7/agent.py |
 
   場景大綱: 「只改這幾行」改完會和完成版一樣
     假設 主題是「<主題>」
@@ -108,6 +118,8 @@
       | 軟體公司 | 5    | 2    | software/level4/main.py    | software/level5/main.py    |
       | 電商     | 6    | 2    | shop/level5/prompts.py     | shop/level6/prompts.py     |
       | 軟體公司 | 6    | 2    | software/level5/prompts.py | software/level6/prompts.py |
+      | 電商     | 7    | 3    | shop/level6/main.py        | shop/level7/main.py        |
+      | 軟體公司 | 7    | 3    | software/level6/main.py    | software/level7/main.py    |
 
   場景大綱: 「我跟丟了」的第三個選擇
     當 讀取第「<關卡>」關的「我跟丟了」
@@ -121,6 +133,7 @@
       | 4    | 下載第 3 關完成版                       |
       | 5    | 下載第 4 關完成版                       |
       | 6    | 下載第 5 關完成版                       |
+      | 7    | 下載第 6 關完成版                       |
 
   場景大綱: 「我跟丟了」下載的完成版只有該主題的檔案
     假設 主題是「<主題>」
@@ -135,6 +148,7 @@
       | 軟體公司 | 4    | config.py、llm.py、main.py、prompts.py |
       | 電商     | 5    | agent.py、config.py、llm.py、main.py、memory.py、prompts.py |
       | 軟體公司 | 6    | agent.py、config.py、llm.py、main.py、memory.py、prompts.py |
+      | 電商     | 7    | agent.py、config.py、llm.py、main.py、memory.py、prompts.py、tools.py、try_tools.py |
 
   場景: 練習包不含完成版
     當 準備「下載練習包」的檔案

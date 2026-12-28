@@ -24,7 +24,7 @@ def test_全部關卡標題都讀得到(course):
 
 
 def test_只解析做成網頁的關卡(course):
-    assert sorted(course.levels) == [1, 2, 3, 4, 5, 6]   # 使用者定案：第 6 關也做成網頁
+    assert sorted(course.levels) == [1, 2, 3, 4, 5, 6, 7]   # 使用者定案：第 7 關也做成網頁
     assert load_course(ROOT, built=(1,)).levels.keys() == {1}
 
 
@@ -114,6 +114,16 @@ def test_小挑戰與分層提示(course):
     assert [h["title"] for h in level.hints] == ["第一層：方向", "第二層：關鍵字", "第三層：答案"]
     assert level.hints[1]["body"] == "欄位名稱是 `stop_reason`。"
     assert course.level(1).hints[0]["title"] == "提示與答案"
+
+
+def test_動手弄壞它_只有教材有寫的關卡才有():
+    course = load_course(ROOT, built=(6, 7))
+    text = course.level(7).break_it
+    assert text.startswith("把 `agent.py` 裡 `history.append(")
+    assert text.endswith("確認後把程式改回來。")
+    assert course.level(7).to_dict()["break_it"] == text
+    assert course.level(6).break_it == ""
+    assert "break_it" not in course.level(6).to_dict()
 
 
 def test_轉成網站用的資料(course):
